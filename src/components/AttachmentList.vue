@@ -33,8 +33,8 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { deleteAttachment, downloadAttachment, listAttachments, uploadAttachment } from '@/api/attachments.js'
-import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_SIZE } from '@/constants/index.js'
+import { deleteAttachment, listAttachments, uploadAttachment } from '@/api/attachments.js'
+import { downloadAttachmentFile, validateAttachmentFile } from '@/utils/attachment.js'
 import { formatDateTime, formatFileSize } from '@/utils/format.js'
 
 /**
@@ -45,6 +45,7 @@ const props = defineProps({
   bizType: { type: String, required: true },
   bizId: { type: [Number, String], required: true }
 })
+const emit = defineEmits(['changed'])
 
 const attachments = ref([])
 const loading = ref(false)
@@ -65,13 +66,9 @@ async function load() {
 async function handleFileChange(uploadFile) {
   const file = uploadFile.raw
   if (!file) return
-  const ext = file.name.split('.').pop()?.toLowerCase()
-  if (!ALLOWED_FILE_EXTENSIONS.includes(ext)) {
-    ElMessage.error(`不支持的文件格式：${ext}`)
-    return
-  }
-  if (file.size > MAX_FILE_SIZE) {
-    ElMessage.error('文件超过 20 MB 上限')
+  const check = validateAttachmentFile(file)
+  if (!check.ok) {
+    ElMessage.error(check.message)
     return
   }
   const formData = new FormData()
@@ -82,6 +79,7 @@ async function handleFileChange(uploadFile) {
     await uploadAttachment(formData)
     ElMessage.success('上传成功')
     await load()
+    emit('changed')
   } catch (error) {
     ElMessage.error(error?.message || '上传失败')
   }
@@ -89,14 +87,7 @@ async function handleFileChange(uploadFile) {
 
 async function handleDownload(row) {
   try {
-    const response = await downloadAttachment(row.id)
-    const blob = response.data || response
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = row.file_name
-    link.click()
-    URL.revokeObjectURL(url)
+    await downloadAttachmentFile(row)
   } catch (error) {
     ElMessage.error(error?.message || '下载失败')
   }
@@ -107,6 +98,7 @@ async function handleDelete(row) {
     await deleteAttachment(row.id)
     ElMessage.success('已删除')
     await load()
+    emit('changed')
   } catch (error) {
     ElMessage.error(error?.message || '删除失败')
   }

@@ -68,8 +68,10 @@ src/
   stores/       Pinia：auth（登录用户）、app（当前公司 / 项目上下文）
   types/        JSDoc @typedef 实体类型声明
   constants/    合同类别、项目状态、用户角色等枚举
-  utils/        request（请求封装，含 Mock 拦截）、money（金额，字符串 / 两位小数）、format（日期等）
-  components/   共用组件：AttachmentList（附件）、MoneyInput（金额输入）
+  utils/        request（请求封装，含 Mock 拦截）、money（金额，字符串 / 两位小数）、format（日期等）、
+                attachment（附件校验、批量上传、下载的公共逻辑）
+  components/   共用组件：AttachmentList（附件）、MoneyInput（金额输入）、
+                PendingFilePicker（新增表单里先选文件、提交时再上传）
   views/        页面：login、companies、projects、contracts、users
   mock/         Mock 层：index.js（开关与适配器）、handlers.js（接口处理器）、
                 db.js（内存库与汇总）、errors.js、utils.js、
@@ -77,6 +79,14 @@ src/
                 contractsDown、invoices、valuations、payments、arrears、users、
                 attachments、summary）
 ```
+
+## 合同文件上传与下载
+
+- **新增合同时上传**：项目详情页“新增对上合同”“新增对下合同”弹窗里有“合同文件”一项，可多选文件，先选好、提交时随合同一起上传。提交流程是先建合同、拿到合同 id 后再逐个上传文件；合同没建成就不会上传，某个文件上传失败时合同仍已创建，页面会提示失败的文件名，请到合同详情页补传。
+- **编辑时补传 / 删除**：合同详情页“合同信息”页签的“合同附件”区可继续上传、删除附件（复用共用附件组件）。
+- **下载**：项目详情页对上区、对下三组区的合同列表里，每行都有“合同文件”一列，有文件时点文件名下载，没文件时下载按钮置灰并提示“未上传合同文件”；合同详情页顶部信息条也有同样的合同文件下载入口。下载走已有的附件下载接口，用上传时的原文件名。
+- **限制**：文件类型与大小上限按设计文档第 9.1 节——pdf、jpg、jpeg、png、doc、docx、xls、xlsx，单个文件不超过 20MB；不在范围的文件在选择时就会提示并拒绝。校验、批量上传、下载的公共逻辑在 `src/utils/attachment.js`，业务页面只调用，不自己拼 FormData 或下载 URL。
+- Mock 模式下上传只登记一条附件记录（文件名、大小取自上传的文件），下载返回占位文本，但文件名、大小、类型与上传时一致；Mock 种子数据里对上合同 1、2 与对下合同 1、6 已带合同文件，打开项目详情页就能点到下载。
 
 ## 金额规则
 

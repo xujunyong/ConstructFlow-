@@ -49,6 +49,22 @@
         <el-table-column label="已计价" width="140" align="right">
           <template #default="{ row }">{{ formatMoney(row.totalValuationAmount) }}</template>
         </el-table-column>
+        <el-table-column label="合同文件" width="240">
+          <template #default="{ row }">
+            <template v-if="filesFor('contract_up', row.id).length">
+              <el-button
+                v-for="file in filesFor('contract_up', row.id)"
+                :key="file.id"
+                link type="primary"
+                :title="file.file_name"
+                @click.stop="downloadFile(file)"
+              >{{ file.file_name }}</el-button>
+            </template>
+            <el-tooltip v-else content="未上传合同文件" placement="top">
+              <el-button link disabled @click.stop>下载</el-button>
+            </el-tooltip>
+          </template>
+        </el-table-column>
       </el-table>
     </el-card>
 
@@ -75,6 +91,22 @@
           </el-table-column>
           <el-table-column label="欠款" width="140" align="right">
             <template #default="{ row }">{{ formatMoney(row.referenceArrears) }}</template>
+          </el-table-column>
+          <el-table-column label="合同文件" width="240">
+            <template #default="{ row }">
+              <template v-if="filesFor('contract_down', row.id).length">
+                <el-button
+                  v-for="file in filesFor('contract_down', row.id)"
+                  :key="file.id"
+                  link type="primary"
+                  :title="file.file_name"
+                  @click.stop="downloadFile(file)"
+                >{{ file.file_name }}</el-button>
+              </template>
+              <el-tooltip v-else content="未上传合同文件" placement="top">
+                <el-button link disabled @click.stop>下载</el-button>
+              </el-tooltip>
+            </template>
           </el-table-column>
         </el-table>
       </div>
@@ -153,6 +185,9 @@
         <el-form-item label="合同名称" prop="contract_name"><el-input v-model="upForm.contract_name" /></el-form-item>
         <el-form-item label="签约日期" prop="sign_date"><el-date-picker v-model="upForm.sign_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="合同金额" prop="amount"><MoneyInput v-model="upForm.amount" /></el-form-item>
+        <el-form-item label="合同文件">
+          <PendingFilePicker v-model="pendingUpFiles" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="upDialog = false">取消</el-button>
@@ -177,6 +212,9 @@
         <el-form-item label="合同名称" prop="contract_name"><el-input v-model="downForm.contract_name" /></el-form-item>
         <el-form-item label="签约日期" prop="sign_date"><el-date-picker v-model="downForm.sign_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="合同金额" prop="amount"><MoneyInput v-model="downForm.amount" /></el-form-item>
+        <el-form-item label="合同文件">
+          <PendingFilePicker v-model="pendingDownFiles" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="downDialog = false">取消</el-button>
@@ -192,11 +230,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listCompanies } from '@/api/companies.js'
 import { createContractDown, createContractUp, listProjectContracts } from '@/api/contracts.js'
+import { listAttachments } from '@/api/attachments.js'
 import {
   addProjectCompany, changeProjectLead, getProject, getProjectSummary,
   removeProjectCompany, updateProjectCompany
 } from '@/api/projects.js'
 import MoneyInput from '@/components/MoneyInput.vue'
+import PendingFilePicker from '@/components/PendingFilePicker.vue'
+import { downloadAttachmentFile, uploadContractFiles } from '@/utils/attachment.js'
 import { CONTRACT_CATEGORIES, PROJECT_STATUS_LABEL } from '@/constants/index.js'
 import { formatMoney } from '@/utils/money.js'
 
@@ -207,6 +248,9 @@ const project = ref({})
 const loading = ref(false)
 const upContracts = ref([])
 const downContracts = ref([])
+const contractFiles = ref({})
+const pendingUpFiles = ref([])
+const pendingDownFiles = ref([])
 const summary = ref(null)
 const companyFilter = ref('')
 const allCompanies = ref([])
@@ -258,8 +302,47 @@ async function loadContracts() {
     const data = await listProjectContracts(projectId, { companyId: companyFilter.value || undefined })
     upContracts.value = data?.up || data?.upContracts || []
     downContracts.value = data?.down || data?.downContracts || []
+    await loadContractFiles()
   } catch (error) {
     ElMessage.error(error?.message || '加载合同列表失败')
+  }
+}
+
+/**
+ * 每个合同已上传的合同文件：走已有的附件列表接口按合同取，
+ * 供列表里的下载按钮用；取不到时该合同按“未上传合同文件”展示。
+ */
+async function loadContractFiles() {
+  const map = {}
+  const jobs = []
+  upContracts.value.forEach((row) => {
+    jobs.push(loadOneContractFiles('contract_up', row.id, map))
+  })
+  downContracts.value.forEach((row) => {
+    jobs.push(loadOneContractFiles('contract_down', row.id, map))
+  })
+  await Promise.all(jobs)
+  contractFiles.value = map
+}
+
+async function loadOneContractFiles(bizType, contractId, map) {
+  try {
+    const data = await listAttachments({ bizType, bizId: contractId })
+    map[`${bizType}:${contractId}`] = Array.isArray(data) ? data : data?.list || []
+  } catch {
+    map[`${bizType}:${contractId}`] = []
+  }
+}
+
+function filesFor(bizType, contractId) {
+  return contractFiles.value[`${bizType}:${contractId}`] || []
+}
+
+async function downloadFile(file) {
+  try {
+    await downloadAttachmentFile(file)
+  } catch (error) {
+    ElMessage.error(error?.message || '下载失败')
   }
 }
 
@@ -326,13 +409,15 @@ async function handleRemove(row) {
 
 function openUpDialog() {
   Object.assign(upForm, { client_name: '', companyIds: [], leadSignerId: null, contract_no: '', contract_name: '', sign_date: '', amount: '' })
+  pendingUpFiles.value = []
   upDialog.value = true
 }
 
 async function saveUpContract() {
   await upFormRef.value?.validate()
   try {
-    await createContractUp({
+    // 先建合同，拿到合同 id 后再上传已选文件；合同没建成就不会上传文件
+    const created = await createContractUp({
       project_id: projectId,
       client_name: upForm.client_name,
       contract_no: upForm.contract_no,
@@ -341,7 +426,15 @@ async function saveUpContract() {
       amount: upForm.amount,
       companies: upForm.companyIds.map((id) => ({ company_id: id, is_lead_signer: id === upForm.leadSignerId }))
     })
-    ElMessage.success('新建对上合同成功')
+    const result = await uploadContractFiles('contract_up', created?.id, pendingUpFiles.value)
+    if (result.failed.length) {
+      ElMessage.warning(`合同已创建，但 ${result.failed.length} 个文件上传失败：${result.failed.map((f) => f.file_name).join('、')}，请到合同详情页补传`)
+    } else if (result.uploaded.length) {
+      ElMessage.success(`新建对上合同成功，已上传 ${result.uploaded.length} 个合同文件`)
+    } else {
+      ElMessage.success('新建对上合同成功')
+    }
+    pendingUpFiles.value = []
     upDialog.value = false
     await loadContracts()
   } catch (error) {
@@ -351,14 +444,24 @@ async function saveUpContract() {
 
 function openDownDialog() {
   Object.assign(downForm, { category: 'labor', company_id: null, counterparty_name: '', contract_no: '', contract_name: '', sign_date: '', amount: '' })
+  pendingDownFiles.value = []
   downDialog.value = true
 }
 
 async function saveDownContract() {
   await downFormRef.value?.validate()
   try {
-    await createContractDown({ project_id: projectId, ...downForm })
-    ElMessage.success('新建对下合同成功')
+    // 先建合同，拿到合同 id 后再上传已选文件；合同没建成就不会上传文件
+    const created = await createContractDown({ project_id: projectId, ...downForm })
+    const result = await uploadContractFiles('contract_down', created?.id, pendingDownFiles.value)
+    if (result.failed.length) {
+      ElMessage.warning(`合同已创建，但 ${result.failed.length} 个文件上传失败：${result.failed.map((f) => f.file_name).join('、')}，请到合同详情页补传`)
+    } else if (result.uploaded.length) {
+      ElMessage.success(`新建对下合同成功，已上传 ${result.uploaded.length} 个合同文件`)
+    } else {
+      ElMessage.success('新建对下合同成功')
+    }
+    pendingDownFiles.value = []
     downDialog.value = false
     await loadContracts()
   } catch (error) {

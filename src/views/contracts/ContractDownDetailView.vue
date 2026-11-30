@@ -17,6 +17,24 @@
         <el-tag v-if="contract.overPayment" type="danger">已超累计计价</el-tag>
         参考欠款：{{ formatMoney(contract.referenceArrears) }}
       </p>
+      <p>
+        合同文件：
+        <template v-if="contractFiles.length">
+          <el-button
+            v-for="file in contractFiles"
+            :key="file.id"
+            link type="primary"
+            :title="file.file_name"
+            @click="downloadFile(file)"
+          >{{ file.file_name }}</el-button>
+        </template>
+        <template v-else>
+          未上传合同文件
+          <el-tooltip content="未上传合同文件" placement="top">
+            <el-button link disabled>下载</el-button>
+          </el-tooltip>
+        </template>
+      </p>
     </el-card>
     <el-card>
       <el-tabs v-model="activeTab">
@@ -30,7 +48,7 @@
             <el-form-item><el-button type="primary" @click="saveInfo">保存修改</el-button></el-form-item>
           </el-form>
           <h4>合同附件</h4>
-          <AttachmentList biz-type="contract_down" :biz-id="contractId" />
+          <AttachmentList biz-type="contract_down" :biz-id="contractId" @changed="loadContractFiles" />
         </el-tab-pane>
         <el-tab-pane label="开票" name="invoices">
           <p>方向：签约方开给我方（收票）</p>
@@ -158,12 +176,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createArrears, deleteArrears, listArrears, updateArrears } from '@/api/arrears.js'
 import { getContractDown, updateContractDown } from '@/api/contracts.js'
+import { listAttachments } from '@/api/attachments.js'
 import { createInvoice, deleteInvoice, listInvoices, updateInvoice } from '@/api/invoices.js'
 import { createPayment, deletePayment, listPayments, updatePayment } from '@/api/payments.js'
 import { createValuation, deleteValuation, listValuations, updateValuation } from '@/api/valuations.js'
 import AttachmentList from '@/components/AttachmentList.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
 import { CONTRACT_CATEGORY_LABEL, INVOICE_TYPES, PAY_METHODS } from '@/constants/index.js'
+import { downloadAttachmentFile } from '@/utils/attachment.js'
 import { formatMoney } from '@/utils/money.js'
 
 const route = useRoute()
@@ -173,6 +193,7 @@ const contract = ref({})
 const form = reactive({ counterparty_name: '', contract_no: '', contract_name: '', sign_date: '', amount: '' })
 const loading = ref(false)
 const activeTab = ref('info')
+const contractFiles = ref([])
 const invoices = ref([])
 const valuations = ref([])
 const payments = ref([])
@@ -190,11 +211,17 @@ const arrearsDialog = ref(false)
 const editingArrears = ref(null)
 const arrearsForm = reactive({ confirm_date: '', arrears_amount: '', diff_reason: '' })
 
+async function loadContractFiles() {
+  const files = await listAttachments({ bizType: 'contract_down', bizId: contractId }).catch(() => null)
+  contractFiles.value = Array.isArray(files) ? files : files?.list || []
+}
+
 async function load() {
   loading.value = true
   try {
     contract.value = await getContractDown(contractId)
     Object.assign(form, contract.value)
+    await loadContractFiles()
     const inv = await listInvoices('down', contractId).catch(() => null)
     invoices.value = inv?.list || inv || []
     const val = await listValuations('down', contractId).catch(() => null)
@@ -218,6 +245,15 @@ async function saveInfo() {
     await load()
   } catch (error) {
     ElMessage.error(error?.message || '保存失败')
+  }
+}
+
+/** 下载合同文件：走已有的附件下载接口，用上传时的原文件名 */
+async function downloadFile(file) {
+  try {
+    await downloadAttachmentFile(file)
+  } catch (error) {
+    ElMessage.error(error?.message || '下载失败')
   }
 }
 
