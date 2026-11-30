@@ -1,0 +1,479 @@
+/**
+ * ConstructFlow 全局样式（公共样式单独成文件，业务页面只用 class，不写内联样式）。
+ *
+ * 设计参考（只借鉴通用模式，未复制任何模板源码）：
+ * - Ant Design Pro：深色侧边栏 + 浅灰内容区、PageContainer 式页面标题区、统计卡片、表格工具栏
+ * - vue-pure-admin / Vben Admin：CSS 变量做主题、左侧菜单 + 顶部栏 + 面包屑的经典中后台布局、
+ *   卡片圆角与阴影、表格斑马纹与行悬停高亮
+ * - Arco Design Pro：信息层级（标题 / 副标题 / 正文 / 次要文字）与 8px 间距节奏
+ * 仍用 Element Plus，不引入新 UI 库。
+ */
+
+/* ---------- 主题变量 ---------- */
+:root {
+  --cf-brand: #2f54eb;
+  --cf-brand-hover: #597ef7;
+  --cf-brand-light: #eef2ff;
+  --cf-brand-dark: #1d39c4;
+  --cf-sidebar-bg: #001529;
+  --cf-sidebar-text: rgba(255, 255, 255, 0.65);
+  --cf-sidebar-text-active: #fff;
+  --cf-page-bg: #f0f2f5;
+  --cf-card-bg: #fff;
+  --cf-text-primary: #262626;
+  --cf-text-regular: #595959;
+  --cf-text-secondary: #8c8c8c;
+  --cf-border: #f0f0f0;
+  --cf-border-strong: #d9d9d9;
+  --cf-radius: 8px;
+  --cf-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --cf-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.1);
+  --cf-money: #262626;
+
+  /* Element Plus 主色与圆角跟随本系统品牌色 */
+  --el-color-primary: #2f54eb;
+  --el-color-primary-light-3: #597ef7;
+  --el-color-primary-light-5: #85a5ff;
+  --el-color-primary-light-7: #adc6ff;
+  --el-color-primary-light-8: #d6e4ff;
+  --el-color-primary-light-9: #f0f5ff;
+  --el-color-primary-dark-2: #1d39c4;
+  --el-border-radius-base: 6px;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  color: var(--cf-text-primary);
+  background: var(--cf-page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 布局 ---------- */
+.cf-layout {
+  min-height: 100vh;
+}
+.cf-sidebar {
+  background: var(--cf-sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cf-sidebar .el-menu {
+  border-right: none;
+  background: transparent;
+}
+.cf-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 20px;
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cf-logo-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--cf-brand);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.cf-logo-text {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cf-logo-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.cf-logo-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--cf-sidebar-text);
+}
+.cf-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--cf-border);
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+}
+.cf-topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cf-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--cf-text-regular);
+}
+.cf-topbar-user:hover {
+  background: var(--cf-brand-light);
+}
+.cf-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cf-brand);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cf-content {
+  padding: 24px;
+  background: var(--cf-page-bg);
+}
+.cf-page {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* ---------- 页面标题区（PageContainer 式） ---------- */
+.cf-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.cf-page-header-main {
+  min-width: 0;
+}
+.cf-page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--cf-text-primary);
+  flex-wrap: wrap;
+}
+.cf-page-subtitle {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--cf-text-secondary);
+}
+.cf-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.cf-back-btn {
+  color: var(--cf-text-regular);
+}
+.cf-back-btn:hover {
+  color: var(--cf-brand);
+}
+
+/* ---------- 统计卡片 ---------- */
+.cf-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.cf-stat-card {
+  padding: 16px 20px;
+  background: var(--cf-card-bg);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius);
+  box-shadow: var(--cf-shadow-card);
+  transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+}
+.cf-stat-card-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cf-text-secondary);
+}
+.cf-stat-card-value {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.cf-stat-card-value .cf-stat-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--cf-text-secondary);
+  margin-left: 2px;
+}
+.cf-stat-card-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--cf-text-secondary);
+}
+.cf-stat-card--danger .cf-stat-card-value {
+  color: #cf1322;
+}
+.cf-stat-card--clickable {
+  cursor: pointer;
+}
+.cf-stat-card--clickable:hover {
+  border-color: var(--cf-brand);
+  box-shadow: var(--cf-shadow-hover);
+  transform: translateY(-2px);
+}
+.cf-stat-card--clickable:hover .cf-stat-card-label {
+  color: var(--cf-brand);
+}
+.cf-stat-arrow {
+  margin-left: auto;
+  color: var(--cf-text-secondary);
+  transition: transform 0.2s, color 0.2s;
+}
+.cf-stat-card--clickable:hover .cf-stat-arrow {
+  color: var(--cf-brand);
+  transform: translateX(2px);
+}
+
+/* ---------- 卡片与区块 ---------- */
+.cf-card {
+  border-radius: var(--cf-radius);
+  box-shadow: var(--cf-shadow-card);
+}
+.cf-card + .cf-card {
+  margin-top: 16px;
+}
+.cf-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cf-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cf-card-title .el-icon {
+  color: var(--cf-brand);
+}
+.cf-card-subtitle {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--cf-text-secondary);
+}
+.cf-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cf-section-title::before {
+  content: '';
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cf-brand);
+}
+.cf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 表格 ---------- */
+.cf-table .el-table__header th {
+  background: #fafafa;
+  color: var(--cf-text-regular);
+  font-weight: 600;
+}
+.cf-table .el-table__row {
+  transition: background-color 0.15s;
+}
+.cf-table--clickable .el-table__row {
+  cursor: pointer;
+}
+.cf-table--clickable .el-table__row:hover > td {
+  background-color: var(--cf-brand-light);
+}
+.cf-table .el-table__row:hover .cf-row-action {
+  opacity: 1;
+}
+.cf-row-action {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.cf-table .el-table__row:hover .cf-row-action {
+  opacity: 1;
+}
+.cf-cell-link {
+  color: var(--cf-brand);
+  font-weight: 500;
+}
+.cf-cell-link .el-icon {
+  margin-left: 2px;
+  vertical-align: -2px;
+  transition: transform 0.15s;
+}
+.cf-table--clickable .el-table__row:hover .cf-cell-link .el-icon {
+  transform: translateX(2px);
+}
+.cf-money {
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-money);
+}
+.cf-money--danger {
+  color: #cf1322;
+  font-weight: 600;
+}
+.cf-tag-lead {
+  margin-right: 6px;
+}
+
+/* ---------- 表单 / 弹窗 / 按钮 ---------- */
+.cf-dialog .el-dialog__header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--cf-border);
+}
+.cf-dialog .el-dialog__footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--cf-border);
+}
+.cf-form-hint {
+  font-size: 12px;
+  color: var(--cf-text-secondary);
+  line-height: 1.6;
+}
+.el-button--primary {
+  box-shadow: 0 2px 0 rgba(5, 145, 255, 0.1);
+}
+
+/* ---------- 空状态与加载 ---------- */
+.cf-empty-action {
+  margin-top: 12px;
+  text-align: center;
+}
+.cf-info-line {
+  color: var(--cf-text-regular);
+  font-size: 14px;
+  line-height: 2;
+}
+.cf-info-line .cf-label {
+  color: var(--cf-text-secondary);
+}
+
+/* ---------- 登录页 ---------- */
+.cf-login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: #fff;
+}
+.cf-login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px 64px;
+  color: #fff;
+  background: linear-gradient(135deg, #001529 0%, #102a5c 55%, #2f54eb 100%);
+}
+.cf-login-brand h1 {
+  margin: 0 0 12px;
+  font-size: 32px;
+  line-height: 1.3;
+}
+.cf-login-brand p {
+  margin: 0 0 32px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.8);
+}
+.cf-login-feature {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.9);
+}
+.cf-login-feature .el-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 18px;
+  color: #85a5ff;
+}
+.cf-login-form-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #f7f8fa;
+}
+.cf-login-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+/* ---------- Mock 角标 ---------- */
+.cf-mock-badge {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #e6a23c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: default;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) {
+  .cf-content {
+    padding: 16px;
+  }
+  .cf-login {
+    grid-template-columns: 1fr;
+  }
+  .cf-login-brand {
+    padding: 32px 24px;
+  }
+  .cf-page-title {
+    font-size: 18px;
+  }
+}

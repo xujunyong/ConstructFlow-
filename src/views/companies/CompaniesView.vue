@@ -1,43 +1,79 @@
 <template>
-  <el-card>
-    <template #header>
-      <div class="card-header">
-        <span>公司列表（共 {{ total }} 家）</span>
-        <span>
-          <el-input v-model="keyword" placeholder="按编号 / 名称搜索" style="width: 220px" clearable @keyup.enter="load" />
-          <el-button type="primary" @click="load" style="margin-left: 8px">搜索</el-button>
-          <el-button type="primary" @click="openCreate">新增公司</el-button>
-        </span>
+  <div>
+    <PageHeader title="公司列表" subtitle="先选一家公司，再看它参与的在建项目；点公司名称或「查看项目」进入项目列表。">
+      <template #actions>
+        <el-button type="primary" @click="openCreate">
+          <el-icon><Plus /></el-icon>新增公司
+        </el-button>
+      </template>
+    </PageHeader>
+
+    <div class="cf-stat-grid">
+      <StatCard label="公司总数" :value="total" unit="家" hint="点击卡片下方表格查看全部公司" />
+      <StatCard label="参与项目总数" :value="totalProjects" unit="个" hint="各公司参与项目数之和" />
+      <StatCard label="合作项目总数" :value="totalCooperativeProjects" unit="个" hint="多家公司合作的项目数之和" />
+    </div>
+
+    <el-card class="cf-card" shadow="never">
+      <div class="cf-toolbar" style="margin-bottom: 16px">
+        <el-input v-model="keyword" placeholder="按编号 / 名称搜索公司" style="width: 260px" clearable @keyup.enter="load">
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
+        <el-button type="primary" @click="load">搜索</el-button>
+        <span class="cf-form-hint">共 {{ total }} 家公司，点击任意一行查看它的项目</span>
       </div>
-    </template>
-    <el-empty v-if="!loading && companies.length === 0" description="暂无公司，点击“新增公司”添加" />
-    <el-table v-else v-loading="loading" :data="companies" style="width: 100%" @row-click="goProjects">
-      <el-table-column prop="code" label="公司编号" width="160" />
-      <el-table-column prop="name" label="公司名称" />
-      <el-table-column prop="projectCount" label="参与项目数" width="120" />
-      <el-table-column prop="cooperativeProjectCount" label="合作项目数" width="120" />
-      <el-table-column label="操作" width="220">
-        <template #default="{ row }">
-          <el-button link type="primary" @click.stop="goProjects(row)">查看项目</el-button>
-          <el-button link type="primary" @click.stop="openEdit(row)">修改</el-button>
-          <el-popconfirm title="确定删除该公司吗？名下有参与项目时后端会拒绝。" @confirm="handleDelete(row)">
-            <template #reference>
-              <el-button link type="danger" @click.stop>删除</el-button>
-            </template>
-          </el-popconfirm>
+      <AppEmpty v-if="!loading && companies.length === 0" description="还没有公司，先新增一家公司，再给它建项目">
+        <template #action>
+          <el-button type="primary" @click="openCreate"><el-icon><Plus /></el-icon>新增公司</el-button>
         </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination
-      v-if="total > 0"
-      :current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="total, prev, pager, next"
-      @current-change="handlePageChange"
-      style="margin-top: 16px; justify-content: flex-end"
-    />
-    <el-dialog v-model="dialogVisible" :title="editing ? '修改公司' : '新增公司'" width="520px">
+      </AppEmpty>
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="companies"
+        class="cf-table cf-table--clickable"
+        stripe
+        style="width: 100%"
+        @row-click="goProjects"
+      >
+        <el-table-column prop="code" label="公司编号" width="160" />
+        <el-table-column prop="name" label="公司名称" min-width="200">
+          <template #default="{ row }">
+            <span class="cf-cell-link" :title="'点击查看 ' + row.name + ' 的项目'">
+              {{ row.name }}<el-icon><ArrowRight /></el-icon>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="projectCount" label="参与项目数" width="120" align="center" />
+        <el-table-column prop="cooperativeProjectCount" label="合作项目数" width="120" align="center" />
+        <el-table-column label="操作" width="280" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" class="cf-row-action" @click.stop="goProjects(row)">
+              查看项目<el-icon><ArrowRight /></el-icon>
+            </el-button>
+            <el-tooltip content="修改公司资料" placement="top">
+              <el-button link type="primary" @click.stop="openEdit(row)"><el-icon><Edit /></el-icon>修改</el-button>
+            </el-tooltip>
+            <el-popconfirm title="确定删除该公司吗？名下有参与项目时后端会拒绝。" @confirm="handleDelete(row)">
+              <template #reference>
+                <el-button link type="danger" @click.stop><el-icon><Delete /></el-icon>删除</el-button>
+              </template>
+            </el-popconfirm>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        layout="total, prev, pager, next"
+        @current-change="handlePageChange"
+        style="margin-top: 16px; justify-content: flex-end"
+      />
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="editing ? '修改公司' : '新增公司'" width="520px" class="cf-dialog">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <el-form-item label="公司编号" prop="code">
           <el-input v-model="form.code" placeholder="全系统唯一，重复时后端会拦截" />
@@ -72,15 +108,19 @@
         <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowRight, Delete, Edit, Plus, Search } from '@element-plus/icons-vue'
 import { createCompany, deleteCompany, listCompanies, updateCompany } from '@/api/companies.js'
 import { useAppStore } from '@/stores/app.js'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCard from '@/components/StatCard.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -102,6 +142,9 @@ const rules = {
   code: [{ required: true, message: '请输入公司编号', trigger: 'blur' }],
   name: [{ required: true, message: '请输入公司名称', trigger: 'blur' }]
 }
+
+const totalProjects = computed(() => companies.value.reduce((sum, c) => sum + (c.projectCount || 0), 0))
+const totalCooperativeProjects = computed(() => companies.value.reduce((sum, c) => sum + (c.cooperativeProjectCount || 0), 0))
 
 async function load() {
   loading.value = true
@@ -174,11 +217,3 @@ function goProjects(row) {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-</style>

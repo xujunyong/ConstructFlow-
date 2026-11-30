@@ -5,10 +5,12 @@
       :show-file-list="false"
       :on-change="handleFileChange"
     >
-      <el-button type="primary" size="small">上传附件</el-button>
+      <el-button type="primary" size="small" title="选择文件上传为附件"><el-icon><Upload /></el-icon>上传附件</el-button>
     </el-upload>
-    <el-empty v-if="!loading && attachments.length === 0" description="暂无附件" />
-    <el-table v-else v-loading="loading" :data="attachments" style="width: 100%">
+    <el-empty v-if="!loading && attachments.length === 0" description="暂无附件，点击上方“上传附件”添加">
+      <el-button type="primary" size="small" @click="$el.querySelector('.el-upload__input')?.click()">上传附件</el-button>
+    </el-empty>
+    <el-table v-else v-loading="loading" :data="attachments" class="cf-table" stripe style="width: 100%">
       <el-table-column prop="file_name" label="文件名" />
       <el-table-column label="大小" width="120">
         <template #default="{ row }">{{ formatFileSize(row.file_size) }}</template>
@@ -18,10 +20,12 @@
       </el-table-column>
       <el-table-column label="操作" width="180">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleDownload(row)">下载</el-button>
+          <el-tooltip content="下载原文件" placement="top">
+            <el-button link type="primary" @click="handleDownload(row)"><el-icon><Download /></el-icon>下载</el-button>
+          </el-tooltip>
           <el-popconfirm title="确定删除该附件吗？只删文件和附件记录，不动业务记录。" @confirm="handleDelete(row)">
             <template #reference>
-              <el-button link type="danger">删除</el-button>
+              <el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button>
             </template>
           </el-popconfirm>
         </template>
@@ -33,6 +37,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Delete, Download, Upload } from '@element-plus/icons-vue'
 import { deleteAttachment, listAttachments, uploadAttachment } from '@/api/attachments.js'
 import { downloadAttachmentFile, validateAttachmentFile } from '@/utils/attachment.js'
 import { formatDateTime, formatFileSize } from '@/utils/format.js'

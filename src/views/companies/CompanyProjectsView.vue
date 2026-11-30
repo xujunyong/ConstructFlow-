@@ -1,37 +1,76 @@
 <template>
-  <el-card>
-    <template #header>
-      <div class="card-header">
-        <span>{{ companyName }} 的项目列表</span>
-        <span>
-          <el-select v-model="status" placeholder="项目状态" clearable style="width: 140px" @change="load">
-            <el-option v-for="item in PROJECT_STATUS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-          <el-button type="primary" @click="openCreateProject" style="margin-left: 8px">新增项目</el-button>
-          <el-button @click="router.push('/companies')">返回公司列表</el-button>
-        </span>
+  <div>
+    <PageHeader
+      :title="companyName ? `${companyName} 的项目` : '公司项目列表'"
+      subtitle="点击项目名称或「进入项目」打开项目详情，看对上甲方合同和对下人工 / 机械 / 材料合同。"
+      show-back
+    >
+      <template #actions>
+        <el-button type="primary" @click="openCreateProject">
+          <el-icon><Plus /></el-icon>新增项目
+        </el-button>
+      </template>
+    </PageHeader>
+
+    <div class="cf-stat-grid">
+      <StatCard label="项目总数" :value="projects.length" unit="个" />
+      <StatCard label="在建项目" :value="inProgressCount" unit="个" />
+      <StatCard label="合作项目" :value="cooperativeCount" unit="个" hint="多家公司合作的项目" />
+    </div>
+
+    <el-card class="cf-card" shadow="never">
+      <div class="cf-toolbar" style="margin-bottom: 16px">
+        <el-select v-model="status" placeholder="按项目状态筛选" clearable style="width: 180px" @change="load">
+          <el-option v-for="item in PROJECT_STATUS" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+        <span class="cf-form-hint">点击任意一行进入项目详情</span>
       </div>
-    </template>
-    <el-empty v-if="!loading && projects.length === 0" description="暂无项目" />
-    <el-table v-else v-loading="loading" :data="projects" style="width: 100%" @row-click="goProject">
-      <el-table-column prop="code" label="项目编号" width="160" />
-      <el-table-column prop="name" label="项目名称" />
-      <el-table-column label="参与公司" min-width="220">
-        <template #default="{ row }">
-          <el-tag v-if="row.isCooperative" type="warning" style="margin-right: 6px">合作</el-tag>
-          <span>{{ (row.companies || []).map((c) => c.company_name).join('、') }}</span>
+      <AppEmpty v-if="!loading && projects.length === 0" description="这家公司还没有项目，先新增一个项目">
+        <template #action>
+          <el-button type="primary" @click="openCreateProject"><el-icon><Plus /></el-icon>新增项目</el-button>
         </template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">{{ PROJECT_STATUS_LABEL[row.status] || row.status }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="120">
-        <template #default="{ row }">
-          <el-button link type="primary" @click.stop="goProject(row)">进入项目</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-dialog v-model="dialogVisible" title="新增项目" width="560px">
+      </AppEmpty>
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="projects"
+        class="cf-table cf-table--clickable"
+        stripe
+        style="width: 100%"
+        @row-click="goProject"
+      >
+        <el-table-column prop="code" label="项目编号" width="160" />
+        <el-table-column prop="name" label="项目名称" min-width="200">
+          <template #default="{ row }">
+            <span class="cf-cell-link" :title="'点击进入项目：' + row.name">
+              {{ row.name }}<el-icon><ArrowRight /></el-icon>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="参与公司" min-width="220">
+          <template #default="{ row }">
+            <el-tag v-if="row.isCooperative" type="warning" class="cf-tag-lead">合作</el-tag>
+            <span>{{ (row.companies || []).map((c) => c.company_name).join('、') }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'in_progress' ? 'success' : 'info'">
+              {{ PROJECT_STATUS_LABEL[row.status] || row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="150" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" class="cf-row-action" @click.stop="goProject(row)">
+              进入项目<el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" title="新增项目" width="560px" class="cf-dialog">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <el-form-item label="项目编号" prop="code"><el-input v-model="form.code" /></el-form-item>
         <el-form-item label="项目名称" prop="name"><el-input v-model="form.name" /></el-form-item>
@@ -61,17 +100,21 @@
         <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowRight, Plus } from '@element-plus/icons-vue'
 import { listCompanies, listCompanyProjects } from '@/api/companies.js'
 import { createProject } from '@/api/projects.js'
 import { PROJECT_STATUS, PROJECT_STATUS_LABEL } from '@/constants/index.js'
 import { useAppStore } from '@/stores/app.js'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCard from '@/components/StatCard.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -94,6 +137,9 @@ const rules = {
   name: [{ required: true, message: '请输入项目名称', trigger: 'blur' }],
   leadCompanyId: [{ required: true, message: '请指定一家牵头公司', trigger: 'change' }]
 }
+
+const inProgressCount = computed(() => projects.value.filter((p) => p.status === 'in_progress').length)
+const cooperativeCount = computed(() => projects.value.filter((p) => p.isCooperative).length)
 
 function companyNameById(id) {
   return allCompanies.value.find((c) => c.id === id)?.name || String(id)
@@ -164,11 +210,3 @@ onMounted(async () => {
   await load()
 })
 </script>
-
-<style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-</style>

@@ -1,27 +1,35 @@
 <template>
   <div v-loading="loading">
-    <el-card style="margin-bottom: 16px">
+    <PageHeader
+      :title="contract.contract_name || contract.contract_no || '对上合同详情'"
+      :subtitle="`甲方 ${contract.client_name || '—'}　·　签约公司 ${(contract.companies || []).map((c) => c.company_name).join('、') || '—'}　·　合同编号 ${contract.contract_no || '—'}`"
+      show-back
+    >
+      <template #extra>
+        <el-tag type="info">对上合同</el-tag>
+      </template>
+    </PageHeader>
+
+    <div class="cf-stat-grid">
+      <StatCard label="合同金额" :value="formatMoney(contract.amount)" unit="元" />
+      <StatCard label="累计开票" :value="formatMoney(contract.totalInvoiceAmount)" unit="元" :danger="Boolean(contract.overInvoice)" :hint="contract.overInvoice ? '已超合同金额' : ''" />
+      <StatCard label="累计计价" :value="formatMoney(contract.totalValuationAmount)" unit="元" :danger="Boolean(contract.overValuation)" :hint="contract.overValuation ? '已超合同金额' : ''" />
+    </div>
+
+    <el-card class="cf-card" shadow="never">
       <template #header>
-        <div class="card-header">
-          <span>{{ contract.contract_name || contract.contract_no || '对上合同详情' }} · 甲方：{{ contract.client_name }}</span>
-          <el-button @click="router.back()">返回</el-button>
+        <div class="cf-card-header">
+          <span class="cf-card-title">合同文件</span>
+          <span class="cf-card-subtitle">点文件名下载原文件；没有文件时请在下方“合同信息”页签的附件区上传</span>
         </div>
       </template>
-      <p>签约公司：{{ (contract.companies || []).map((c) => c.company_name).join('、') || '—' }}　合同金额：{{ formatMoney(contract.amount) }}</p>
-      <p>
-        累计开票：{{ formatMoney(contract.totalInvoiceAmount) }}
-        <el-tag v-if="contract.overInvoice" type="danger">已超合同金额</el-tag>
-        累计计价：{{ formatMoney(contract.totalValuationAmount) }}
-        <el-tag v-if="contract.overValuation" type="danger">已超合同金额</el-tag>
-      </p>
-      <p>
-        合同文件：
+      <p class="cf-info-line">
         <template v-if="contractFiles.length">
           <el-button
             v-for="file in contractFiles"
             :key="file.id"
             link type="primary"
-            :title="file.file_name"
+            :title="'点击下载 ' + file.file_name"
             @click="downloadFile(file)"
           >{{ file.file_name }}</el-button>
         </template>
@@ -33,7 +41,7 @@
         </template>
       </p>
     </el-card>
-    <el-card>
+    <el-card class="cf-card" shadow="never">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="合同信息" name="info">
           <el-form label-width="110px" style="max-width: 640px">
@@ -49,32 +57,44 @@
         </el-tab-pane>
         <el-tab-pane label="开票" name="invoices">
           <p>方向：我方开给甲方</p>
-          <el-button type="primary" @click="openInvoiceDialog" style="margin-bottom: 12px">新增发票</el-button>
-          <el-empty v-if="invoices.length === 0" description="暂无发票" />
-          <el-table v-else :data="invoices">
+          <el-button type="primary" @click="openInvoiceDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>新增发票</el-button>
+          <AppEmpty v-if="invoices.length === 0" description="还没有发票，新增一张我方开给甲方的发票">
+            <template #action>
+              <el-button type="primary" @click="openInvoiceDialog"><el-icon><Plus /></el-icon>新增发票</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="invoices" class="cf-table" stripe>
             <el-table-column prop="invoice_no" label="发票号" />
             <el-table-column prop="invoice_date" label="开票日期" />
             <el-table-column prop="company_name" label="开票公司" />
-            <el-table-column label="金额" align="right"><template #default="{ row }">{{ formatMoney(row.amount) }}</template></el-table-column>
-            <el-table-column label="操作" width="160">
+            <el-table-column label="金额" align="right"><template #default="{ row }"><span class="cf-money">{{ formatMoney(row.amount) }}</span></template></el-table-column>
+            <el-table-column label="操作" width="160" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openInvoiceDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该发票吗？" @confirm="deleteInvoiceRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改这张发票" placement="top">
+                  <el-button link type="primary" @click="openInvoiceDialog(row)"><el-icon><Edit /></el-icon>修改</el-button>
+                </el-tooltip>
+                <el-popconfirm title="确定删除该发票吗？" @confirm="deleteInvoiceRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="计价" name="valuations">
-          <el-button type="primary" @click="openValuationDialog" style="margin-bottom: 12px">新增计价</el-button>
-          <el-empty v-if="valuations.length === 0" description="暂无计价" />
-          <el-table v-else :data="valuations">
+          <el-button type="primary" @click="openValuationDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>新增计价</el-button>
+          <AppEmpty v-if="valuations.length === 0" description="还没有计价，新增一期计价">
+            <template #action>
+              <el-button type="primary" @click="openValuationDialog"><el-icon><Plus /></el-icon>新增计价</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="valuations" class="cf-table" stripe>
             <el-table-column prop="period_label" label="期次" />
             <el-table-column prop="valuation_date" label="计价日期" />
-            <el-table-column label="本期金额" align="right"><template #default="{ row }">{{ formatMoney(row.amount) }}</template></el-table-column>
-            <el-table-column label="操作" width="160">
+            <el-table-column label="本期金额" align="right"><template #default="{ row }"><span class="cf-money">{{ formatMoney(row.amount) }}</span></template></el-table-column>
+            <el-table-column label="操作" width="160" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openValuationDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该计价吗？" @confirm="deleteValuationRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改这期计价" placement="top">
+                  <el-button link type="primary" @click="openValuationDialog(row)"><el-icon><Edit /></el-icon>修改</el-button>
+                </el-tooltip>
+                <el-popconfirm title="确定删除该计价吗？" @confirm="deleteValuationRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
@@ -82,7 +102,7 @@
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="invoiceDialog" :title="editingInvoice ? '修改发票' : '新增发票'" width="560px">
+    <el-dialog v-model="invoiceDialog" :title="editingInvoice ? '修改发票' : '新增发票'" width="560px" class="cf-dialog">
       <el-form :model="invoiceForm" label-width="110px">
         <el-form-item label="发票号"><el-input v-model="invoiceForm.invoice_no" /></el-form-item>
         <el-form-item label="开票日期"><el-date-picker v-model="invoiceForm.invoice_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
@@ -103,7 +123,7 @@
       <template #footer><el-button @click="invoiceDialog = false">取消</el-button><el-button type="primary" @click="saveInvoice">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="valuationDialog" :title="editingValuation ? '修改计价' : '新增计价'" width="520px">
+    <el-dialog v-model="valuationDialog" :title="editingValuation ? '修改计价' : '新增计价'" width="520px" class="cf-dialog">
       <el-form :model="valuationForm" label-width="110px">
         <el-form-item label="期次"><el-input v-model="valuationForm.period_label" placeholder="如 2026 年 11 月 / 第 3 期" /></el-form-item>
         <el-form-item label="计价日期"><el-date-picker v-model="valuationForm.valuation_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
@@ -124,9 +144,13 @@ import { createInvoice, deleteInvoice, listInvoices, updateInvoice } from '@/api
 import { createValuation, deleteValuation, listValuations, updateValuation } from '@/api/valuations.js'
 import AttachmentList from '@/components/AttachmentList.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
+import { Delete, Edit, Plus } from '@element-plus/icons-vue'
 import { INVOICE_TYPES } from '@/constants/index.js'
 import { downloadAttachmentFile } from '@/utils/attachment.js'
 import { formatMoney } from '@/utils/money.js'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCard from '@/components/StatCard.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -245,10 +269,4 @@ async function deleteValuationRow(row) {
 onMounted(load)
 </script>
 
-<style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-</style>
+

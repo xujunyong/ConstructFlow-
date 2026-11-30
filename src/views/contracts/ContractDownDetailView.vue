@@ -1,30 +1,37 @@
 <template>
   <div v-loading="loading">
-    <el-card style="margin-bottom: 16px">
+    <PageHeader
+      :title="contract.contract_name || contract.contract_no || '对下合同详情'"
+      :subtitle="`签约方 ${contract.counterparty_name || '—'}　·　类别 ${CONTRACT_CATEGORY_LABEL[contract.category] || contract.category}　·　签约公司 ${contract.company_name || '—'}　·　合同编号 ${contract.contract_no || '—'}`"
+      show-back
+    >
+      <template #extra>
+        <el-tag type="warning">对下合同</el-tag>
+      </template>
+    </PageHeader>
+
+    <div class="cf-stat-grid">
+      <StatCard label="合同金额" :value="formatMoney(contract.amount)" unit="元" />
+      <StatCard label="累计收票" :value="formatMoney(contract.totalInvoiceAmount)" unit="元" :danger="Boolean(contract.overInvoice)" :hint="contract.overInvoice ? '已超合同金额' : ''" />
+      <StatCard label="累计计价" :value="formatMoney(contract.totalValuationAmount)" unit="元" :danger="Boolean(contract.overValuation)" :hint="contract.overValuation ? '已超合同金额' : ''" />
+      <StatCard label="累计付款" :value="formatMoney(contract.totalPaymentAmount)" unit="元" :danger="Boolean(contract.overPayment)" :hint="contract.overPayment ? '已超累计计价' : ''" />
+      <StatCard label="参考欠款" :value="formatMoney(contract.referenceArrears)" unit="元" danger hint="累计计价 − 累计付款" />
+    </div>
+
+    <el-card class="cf-card" shadow="never">
       <template #header>
-        <div class="card-header">
-          <span>{{ contract.contract_name || contract.contract_no || '对下合同详情' }} · 签约方：{{ contract.counterparty_name }}</span>
-          <el-button @click="router.back()">返回</el-button>
+        <div class="cf-card-header">
+          <span class="cf-card-title">合同文件</span>
+          <span class="cf-card-subtitle">点文件名下载原文件；没有文件时请在下方“合同信息”页签的附件区上传</span>
         </div>
       </template>
-      <p>类别：{{ CONTRACT_CATEGORY_LABEL[contract.category] || contract.category }}　签约公司：{{ contract.company_name || '—' }}　合同金额：{{ formatMoney(contract.amount) }}</p>
-      <p>
-        累计收票：{{ formatMoney(contract.totalInvoiceAmount) }}
-        <el-tag v-if="contract.overInvoice" type="danger">已超合同金额</el-tag>
-        累计计价：{{ formatMoney(contract.totalValuationAmount) }}
-        <el-tag v-if="contract.overValuation" type="danger">已超合同金额</el-tag>
-        累计付款：{{ formatMoney(contract.totalPaymentAmount) }}
-        <el-tag v-if="contract.overPayment" type="danger">已超累计计价</el-tag>
-        参考欠款：{{ formatMoney(contract.referenceArrears) }}
-      </p>
-      <p>
-        合同文件：
+      <p class="cf-info-line">
         <template v-if="contractFiles.length">
           <el-button
             v-for="file in contractFiles"
             :key="file.id"
             link type="primary"
-            :title="file.file_name"
+            :title="'点击下载 ' + file.file_name"
             @click="downloadFile(file)"
           >{{ file.file_name }}</el-button>
         </template>
@@ -36,7 +43,7 @@
         </template>
       </p>
     </el-card>
-    <el-card>
+    <el-card class="cf-card" shadow="never">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="合同信息" name="info">
           <el-form label-width="110px" style="max-width: 640px">
@@ -52,40 +59,52 @@
         </el-tab-pane>
         <el-tab-pane label="开票" name="invoices">
           <p>方向：签约方开给我方（收票）</p>
-          <el-button type="primary" @click="openInvoiceDialog" style="margin-bottom: 12px">新增发票</el-button>
-          <el-empty v-if="invoices.length === 0" description="暂无发票" />
-          <el-table v-else :data="invoices">
+          <el-button type="primary" @click="openInvoiceDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>新增发票</el-button>
+          <AppEmpty v-if="invoices.length === 0" description="还没有发票，新增一张签约方开给我方的发票">
+            <template #action>
+              <el-button type="primary" @click="openInvoiceDialog"><el-icon><Plus /></el-icon>新增发票</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="invoices" class="cf-table" stripe>
             <el-table-column prop="invoice_no" label="发票号" />
             <el-table-column prop="invoice_date" label="开票日期" />
             <el-table-column prop="company_name" label="收票公司" />
             <el-table-column label="金额" align="right"><template #default="{ row }">{{ formatMoney(row.amount) }}</template></el-table-column>
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openInvoiceDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该发票吗？" @confirm="deleteInvoiceRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改" placement="top"><el-button link type="primary" @click="openInvoiceDialog(row)"><el-icon><Edit /></el-icon>修改</el-button></el-tooltip>
+                <el-popconfirm title="确定删除该发票吗？" @confirm="deleteInvoiceRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="计价" name="valuations">
-          <el-button type="primary" @click="openValuationDialog" style="margin-bottom: 12px">新增计价</el-button>
-          <el-empty v-if="valuations.length === 0" description="暂无计价" />
-          <el-table v-else :data="valuations">
+          <el-button type="primary" @click="openValuationDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>新增计价</el-button>
+          <AppEmpty v-if="valuations.length === 0" description="还没有计价，新增一期计价">
+            <template #action>
+              <el-button type="primary" @click="openValuationDialog"><el-icon><Plus /></el-icon>新增计价</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="valuations" class="cf-table" stripe>
             <el-table-column prop="period_label" label="期次" />
             <el-table-column prop="valuation_date" label="计价日期" />
             <el-table-column label="本期金额" align="right"><template #default="{ row }">{{ formatMoney(row.amount) }}</template></el-table-column>
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openValuationDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该计价吗？已进入欠款确认的计价后端会拒绝删除。" @confirm="deleteValuationRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改" placement="top"><el-button link type="primary" @click="openValuationDialog(row)"><el-icon><Edit /></el-icon>修改</el-button></el-tooltip>
+                <el-popconfirm title="确定删除该计价吗？已进入欠款确认的计价后端会拒绝删除。" @confirm="deleteValuationRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="付款" name="payments">
-          <el-button type="primary" @click="openPaymentDialog" style="margin-bottom: 12px">新增付款</el-button>
-          <el-empty v-if="payments.length === 0" description="暂无付款" />
-          <el-table v-else :data="payments">
+          <el-button type="primary" @click="openPaymentDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>新增付款</el-button>
+          <AppEmpty v-if="payments.length === 0" description="还没有付款，新增一笔付款">
+            <template #action>
+              <el-button type="primary" @click="openPaymentDialog"><el-icon><Plus /></el-icon>新增付款</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="payments" class="cf-table" stripe>
             <el-table-column prop="pay_date" label="付款日期" />
             <el-table-column prop="company_name" label="付款公司" />
             <el-table-column prop="pay_method" label="付款方式" />
@@ -93,24 +112,28 @@
             <el-table-column label="金额" align="right"><template #default="{ row }">{{ formatMoney(row.amount) }}</template></el-table-column>
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openPaymentDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该付款吗？" @confirm="deletePaymentRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改" placement="top"><el-button link type="primary" @click="openPaymentDialog(row)"><el-icon><Edit /></el-icon>修改</el-button></el-tooltip>
+                <el-popconfirm title="确定删除该付款吗？" @confirm="deletePaymentRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="欠款书" name="arrears">
           <p>系统参考欠款（累计计价 - 累计付款）：{{ formatMoney(contract.referenceArrears) }}</p>
-          <el-button type="primary" @click="openArrearsDialog" style="margin-bottom: 12px">登记欠款书</el-button>
-          <el-empty v-if="arrearsList.length === 0" description="暂无欠款书" />
-          <el-table v-else :data="arrearsList">
+          <el-button type="primary" @click="openArrearsDialog" style="margin-bottom: 12px"><el-icon><Plus /></el-icon>登记欠款书</el-button>
+          <AppEmpty v-if="arrearsList.length === 0" description="还没有欠款书，登记一份欠款书">
+            <template #action>
+              <el-button type="primary" @click="openArrearsDialog"><el-icon><Plus /></el-icon>登记欠款书</el-button>
+            </template>
+          </AppEmpty>
+          <el-table v-else :data="arrearsList" class="cf-table" stripe>
             <el-table-column prop="confirm_date" label="确认日期" />
             <el-table-column label="欠款金额" align="right"><template #default="{ row }">{{ formatMoney(row.arrears_amount) }}</template></el-table-column>
             <el-table-column prop="diff_reason" label="差异说明" />
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openArrearsDialog(row)">修改</el-button>
-                <el-popconfirm title="确定删除该欠款书吗？" @confirm="deleteArrearsRow(row)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+                <el-tooltip content="修改" placement="top"><el-button link type="primary" @click="openArrearsDialog(row)"><el-icon><Edit /></el-icon>修改</el-button></el-tooltip>
+                <el-popconfirm title="确定删除该欠款书吗？" @confirm="deleteArrearsRow(row)"><template #reference><el-button link type="danger"><el-icon><Delete /></el-icon>删除</el-button></template></el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
@@ -118,7 +141,7 @@
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="invoiceDialog" :title="editingInvoice ? '修改发票' : '新增发票'" width="560px">
+    <el-dialog v-model="invoiceDialog" :title="editingInvoice ? '修改发票' : '新增发票'" width="560px" class="cf-dialog">
       <el-form :model="invoiceForm" label-width="110px">
         <el-form-item label="发票号"><el-input v-model="invoiceForm.invoice_no" /></el-form-item>
         <el-form-item label="开票日期"><el-date-picker v-model="invoiceForm.invoice_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
@@ -135,7 +158,7 @@
       <template #footer><el-button @click="invoiceDialog = false">取消</el-button><el-button type="primary" @click="saveInvoice">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="valuationDialog" :title="editingValuation ? '修改计价' : '新增计价'" width="520px">
+    <el-dialog v-model="valuationDialog" :title="editingValuation ? '修改计价' : '新增计价'" width="520px" class="cf-dialog">
       <el-form :model="valuationForm" label-width="110px">
         <el-form-item label="期次"><el-input v-model="valuationForm.period_label" placeholder="如 2026 年 11 月 / 第 3 期" /></el-form-item>
         <el-form-item label="计价日期"><el-date-picker v-model="valuationForm.valuation_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
@@ -144,7 +167,7 @@
       <template #footer><el-button @click="valuationDialog = false">取消</el-button><el-button type="primary" @click="saveValuation">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="paymentDialog" :title="editingPayment ? '修改付款' : '新增付款'" width="560px">
+    <el-dialog v-model="paymentDialog" :title="editingPayment ? '修改付款' : '新增付款'" width="560px" class="cf-dialog">
       <el-form :model="paymentForm" label-width="110px">
         <el-form-item label="付款日期"><el-date-picker v-model="paymentForm.pay_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="付款公司"><el-input v-model="paymentForm.company_id" placeholder="默认等于合同签约公司" /></el-form-item>
@@ -159,7 +182,7 @@
       <template #footer><el-button @click="paymentDialog = false">取消</el-button><el-button type="primary" @click="savePayment">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="arrearsDialog" :title="editingArrears ? '修改欠款书' : '登记欠款书'" width="520px">
+    <el-dialog v-model="arrearsDialog" :title="editingArrears ? '修改欠款书' : '登记欠款书'" width="520px" class="cf-dialog">
       <el-form :model="arrearsForm" label-width="110px">
         <el-form-item label="确认日期"><el-date-picker v-model="arrearsForm.confirm_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="欠款金额"><MoneyInput v-model="arrearsForm.arrears_amount" /></el-form-item>
@@ -182,9 +205,13 @@ import { createPayment, deletePayment, listPayments, updatePayment } from '@/api
 import { createValuation, deleteValuation, listValuations, updateValuation } from '@/api/valuations.js'
 import AttachmentList from '@/components/AttachmentList.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
+import { Delete, Edit, Plus } from '@element-plus/icons-vue'
 import { CONTRACT_CATEGORY_LABEL, INVOICE_TYPES, PAY_METHODS } from '@/constants/index.js'
 import { downloadAttachmentFile } from '@/utils/attachment.js'
 import { formatMoney } from '@/utils/money.js'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCard from '@/components/StatCard.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -372,10 +399,4 @@ async function deleteArrearsRow(row) {
 onMounted(load)
 </script>
 
-<style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-</style>
+

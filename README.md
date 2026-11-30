@@ -33,6 +33,21 @@ npm run preview   # 预览构建产物
 - 登录后请求自动带 `Authorization: Bearer <token>`；令牌失效返回 401 时自动跳登录页。
 - 后端尚未就绪时，页面正常展示空状态或错误提示；想先看完整流程时用 Mock 模式（见下）。
 
+## UI 设计
+
+整体布局与样式参考了评价较高的开源中后台模板的通用设计模式（只借鉴模式，未复制源码、未换框架）：
+- **Ant Design Pro**：深色侧边栏（#001529）+ 浅灰内容区（#f0f2f5）、PageContainer 式页面标题区（标题 + 副标题 + 操作按钮）、统计卡片、表格工具栏
+- **vue-pure-admin / Vben Admin**：CSS 变量做主题、左侧菜单 + 顶部栏 + 面包屑布局、卡片圆角与阴影、表格斑马纹与行悬停高亮
+- **Arco Design Pro**：信息层级（标题 / 副标题 / 正文 / 次要文字）与 8px 间距节奏
+
+公共样式单独放在 `src/assets/styles/index.css`（主题变量、布局、标题区、统计卡片、表格、表单/弹窗），布局组件在 `src/layout/AppLayout.vue`（左侧导航 + 顶部栏 + 面包屑 + 内容区，登录页除外），共用组件 `src/components/PageHeader.vue`（标题区）、`StatCard.vue`（统计卡片）、`AppEmpty.vue`（带引导操作的空状态）。业务页面只用 class / 组件，不到处写内联样式。
+
+交互提示（所有可点击入口都有明确提示）：
+- 可点击的表格行：悬停高亮 + 鼠标指针 + 名称带品牌色与 `>` 箭头，操作列有明确的「查看项目 / 进入项目 / 查看详情」按钮
+- 图标按钮（修改、删除、下载等）都有 Tooltip 说明；主次操作分层，主要操作用主按钮，次要操作用带图标的文字按钮
+- 面包屑与返回按钮在顶部栏和各详情页标题区；空数据时给引导文案和操作按钮（如“新增公司”“新增发票”），不只显示一张空表
+- 删除等危险操作保留确认弹窗；金额列右对齐、千分位、等宽数字
+
 ## Mock 模式
 
 后端还没开发时，用 Mock 模式可以在没有后端的情况下走完登录、公司、项目、合同、发票、计价、付款、欠款书全流程。
@@ -65,13 +80,16 @@ src/
                 invoices、valuations、payments、arrears、attachments、summary、users）
                 只通过 src/utils/request.js 的 Axios 实例发请求
   router/       路由表、懒加载、登录守卫
+  layout/       全局布局：AppLayout（左侧导航 + 顶部栏 + 面包屑 + 内容区）
+  assets/       公共样式：styles/index.css（主题变量、布局、标题区、统计卡片、表格、表单/弹窗）
   stores/       Pinia：auth（登录用户）、app（当前公司 / 项目上下文）
   types/        JSDoc @typedef 实体类型声明
   constants/    合同类别、项目状态、用户角色等枚举
   utils/        request（请求封装，含 Mock 拦截）、money（金额，字符串 / 两位小数）、format（日期等）、
                 attachment（附件校验、批量上传、下载的公共逻辑）
   components/   共用组件：AttachmentList（附件）、MoneyInput（金额输入）、
-                PendingFilePicker（新增表单里先选文件、提交时再上传）
+                PendingFilePicker（新增表单里先选文件、提交时再上传）、
+                PageHeader（页面标题区）、StatCard（统计卡片）、AppEmpty（带引导操作的空状态）
   views/        页面：login、companies、projects、contracts、users
   mock/         Mock 层：index.js（开关与适配器）、handlers.js（接口处理器）、
                 db.js（内存库与汇总）、errors.js、utils.js、

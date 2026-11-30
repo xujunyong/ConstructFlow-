@@ -1,42 +1,76 @@
 <template>
   <div v-loading="loading">
-    <el-card style="margin-bottom: 16px">
+    <PageHeader
+      :title="project.name || '项目详情'"
+      :subtitle="`项目编号 ${project.code || '—'}　·　所在地 ${project.location || '—'}　·　开工日期 ${project.start_date || '—'}　·　点击下方合同行可进入合同详情`"
+      show-back
+    >
+      <template #extra>
+        <el-tag :type="project.status === 'in_progress' ? 'success' : 'info'">
+          {{ PROJECT_STATUS_LABEL[project.status] || project.status }}
+        </el-tag>
+      </template>
+      <template #actions>
+        <el-button type="primary" @click="participantDialog = true">
+          <el-icon><Setting /></el-icon>管理参与公司
+        </el-button>
+      </template>
+    </PageHeader>
+
+    <div class="cf-stat-grid">
+      <StatCard label="项目总额" :value="formatMoney(summary?.totalAmount ?? summary?.total ?? '')" hint="后端汇总接口返回" />
+      <StatCard label="累计已开票" :value="formatMoney(sumField(upContracts, 'totalInvoiceAmount'))" />
+      <StatCard label="累计已计价" :value="formatMoney(sumField([...upContracts, ...downContracts], 'totalValuationAmount'))" />
+      <StatCard label="累计已付款" :value="formatMoney(sumField(downContracts, 'totalPaymentAmount'))" />
+      <StatCard label="参考欠款" :value="formatMoney(sumField(downContracts, 'referenceArrears'))" danger />
+    </div>
+
+    <el-card class="cf-card" shadow="never">
       <template #header>
-        <div class="card-header">
-          <span>{{ project.name }}（{{ project.code }}）· {{ PROJECT_STATUS_LABEL[project.status] || project.status }}</span>
-          <el-button @click="goBack">返回</el-button>
+        <div class="cf-card-header">
+          <span class="cf-card-title"><el-icon><Document /></el-icon>参与公司</span>
+          <el-button type="primary" size="small" @click="participantDialog = true">
+            <el-icon><Setting /></el-icon>管理参与公司
+          </el-button>
         </div>
       </template>
-      <p>所在地：{{ project.location || '—' }}　开工日期：{{ project.start_date || '—' }}</p>
       <div class="participants">
-        <span>参与公司：</span>
         <el-tag
           v-for="c in project.companies || []"
           :key="c.company_id"
           :type="c.role === 'lead' ? 'success' : 'info'"
+          size="large"
           style="margin-right: 8px"
         >
           {{ c.role === 'lead' ? '[牵头]' : '' }}{{ c.company_name }}{{ c.division ? `（${c.division}）` : '' }}
         </el-tag>
-        <el-button type="primary" size="small" @click="participantDialog = true">管理参与公司</el-button>
+        <span v-if="!(project.companies || []).length" class="cf-form-hint">暂无参与公司，点击右上角“管理参与公司”添加</span>
       </div>
     </el-card>
 
-    <el-card style="margin-bottom: 16px">
+    <el-card class="cf-card" shadow="never">
       <template #header>
-        <div class="card-header">
-          <span>对上合同（甲方）</span>
-          <span>
+        <div class="cf-card-header">
+          <span class="cf-card-title"><el-icon><Document /></el-icon>对上合同（甲方）<span class="cf-card-subtitle">点击一行查看合同详情</span></span>
+          <span class="cf-toolbar">
             <el-select v-model="companyFilter" placeholder="按签约公司筛选" clearable style="width: 200px" @change="loadContracts">
               <el-option v-for="c in project.companies || []" :key="c.company_id" :label="c.company_name" :value="c.company_id" />
             </el-select>
-            <el-button type="primary" @click="openUpDialog" style="margin-left: 8px">新增对上合同</el-button>
+            <el-button type="primary" @click="openUpDialog"><el-icon><Plus /></el-icon>新增对上合同</el-button>
           </span>
         </div>
       </template>
-      <el-empty v-if="upContracts.length === 0" description="暂无合同" />
-      <el-table v-else :data="upContracts" @row-click="(row) => router.push(`/contracts/up/${row.id}`)">
-        <el-table-column prop="client_name" label="甲方" />
+      <AppEmpty v-if="upContracts.length === 0" description="还没有对上合同，先新增一份与甲方的合同">
+        <template #action>
+          <el-button type="primary" @click="openUpDialog"><el-icon><Plus /></el-icon>新增对上合同</el-button>
+        </template>
+      </AppEmpty>
+      <el-table v-else :data="upContracts" class="cf-table cf-table--clickable" stripe @row-click="(row) => router.push(`/contracts/up/${row.id}`)">
+        <el-table-column prop="client_name" label="甲方" min-width="160">
+          <template #default="{ row }">
+            <span class="cf-cell-link" :title="'点击查看合同详情'">{{ row.client_name }}<el-icon><ArrowRight /></el-icon></span>
+          </template>
+        </el-table-column>
         <el-table-column label="签约公司">
           <template #default="{ row }">{{ (row.companies || []).map((c) => c.company_name).join('、') || row.company_name || '—' }}</template>
         </el-table-column>
@@ -65,20 +99,36 @@
             </el-tooltip>
           </template>
         </el-table-column>
+        <el-table-column label="操作" width="130" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" class="cf-row-action" @click.stop="router.push(`/contracts/up/${row.id}`)">
+              查看详情<el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
     </el-card>
 
-    <el-card style="margin-bottom: 16px">
+    <el-card class="cf-card" shadow="never">
       <template #header>
-        <div class="card-header"><span>对下合同（人工 / 机械 / 材料）</span>
-          <el-button type="primary" @click="openDownDialog">新增对下合同</el-button>
+        <div class="cf-card-header">
+          <span class="cf-card-title"><el-icon><FolderOpened /></el-icon>对下合同（人工 / 机械 / 材料）<span class="cf-card-subtitle">点击一行查看合同详情</span></span>
+          <el-button type="primary" @click="openDownDialog"><el-icon><Plus /></el-icon>新增对下合同</el-button>
         </div>
       </template>
       <div v-for="category in CONTRACT_CATEGORIES" :key="category.value" style="margin-bottom: 16px">
         <h4>{{ category.label }}组</h4>
-        <el-empty v-if="(downByCategory[category.value] || []).length === 0" description="暂无合同" />
-        <el-table v-else :data="downByCategory[category.value]" @row-click="(row) => router.push(`/contracts/down/${row.id}`)">
-          <el-table-column prop="counterparty_name" label="签约方" />
+        <AppEmpty v-if="(downByCategory[category.value] || []).length === 0" description="该组还没有合同">
+          <template #action>
+            <el-button type="primary" @click="openDownDialog"><el-icon><Plus /></el-icon>新增对下合同</el-button>
+          </template>
+        </AppEmpty>
+        <el-table v-else :data="downByCategory[category.value]" class="cf-table cf-table--clickable" stripe @row-click="(row) => router.push(`/contracts/down/${row.id}`)">
+          <el-table-column prop="counterparty_name" label="签约方" min-width="160">
+            <template #default="{ row }">
+              <span class="cf-cell-link" :title="'点击查看合同详情'">{{ row.counterparty_name }}<el-icon><ArrowRight /></el-icon></span>
+            </template>
+          </el-table-column>
           <el-table-column prop="company_name" label="签约公司" />
           <el-table-column label="合同金额" width="140" align="right">
             <template #default="{ row }">{{ formatMoney(row.amount) }}</template>
@@ -108,16 +158,28 @@
               </el-tooltip>
             </template>
           </el-table-column>
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" class="cf-row-action" @click.stop="router.push(`/contracts/down/${row.id}`)">
+                查看详情<el-icon><ArrowRight /></el-icon>
+              </el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </div>
     </el-card>
 
-    <el-card>
-      <template #header><span>汇总（后端汇总接口返回，前端不自行加总）</span></template>
-      <el-empty v-if="!summary" description="暂无汇总数据" />
+    <el-card class="cf-card" shadow="never">
+      <template #header>
+        <div class="cf-card-header">
+          <span class="cf-card-title">汇总</span>
+          <span class="cf-card-subtitle">后端汇总接口返回，前端不自行加总</span>
+        </div>
+      </template>
+      <AppEmpty v-if="!summary" description="暂无汇总数据，有合同和金额登记后这里会显示" />
       <div v-else>
-        <p>项目总额：{{ formatMoney(summary.totalAmount ?? summary.total) }}</p>
-        <el-table :data="summary.byCompany || summary.companySplits || []" style="width: 100%">
+        <p class="cf-info-line">项目总额：<strong class="cf-money">{{ formatMoney(summary.totalAmount ?? summary.total) }}</strong> 元</p>
+        <el-table :data="summary.byCompany || summary.companySplits || []" class="cf-table" stripe style="width: 100%">
           <el-table-column prop="company_name" label="公司" />
           <el-table-column label="合同额" align="right"><template #default="{ row }">{{ formatMoney(row.contractAmount) }}</template></el-table-column>
           <el-table-column label="已开票" align="right"><template #default="{ row }">{{ formatMoney(row.invoiceAmount) }}</template></el-table-column>
@@ -129,7 +191,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="participantDialog" title="管理参与公司" width="720px">
+    <el-dialog v-model="participantDialog" title="管理参与公司" width="720px" class="cf-dialog">
       <el-table :data="project.companies || []" style="width: 100%">
         <el-table-column prop="company_name" label="公司" />
         <el-table-column label="角色" width="100">
@@ -159,7 +221,7 @@
         <el-input v-model="newDivision" placeholder="分工" style="flex: 1" />
         <el-button type="primary" @click="handleAddParticipant">添加</el-button>
       </div>
-      <el-dialog v-model="divisionDialog" title="修改分工" width="420px" append-to-body>
+      <el-dialog v-model="divisionDialog" title="修改分工" width="420px" append-to-body class="cf-dialog">
         <el-input v-model="divisionForm.division" placeholder="分工内容" />
         <template #footer>
           <el-button @click="divisionDialog = false">取消</el-button>
@@ -168,7 +230,7 @@
       </el-dialog>
     </el-dialog>
 
-    <el-dialog v-model="upDialog" title="新增对上合同" width="560px">
+    <el-dialog v-model="upDialog" title="新增对上合同" width="560px" class="cf-dialog">
       <el-form :model="upForm" :rules="contractRules" ref="upFormRef" label-width="110px">
         <el-form-item label="甲方名称" prop="client_name"><el-input v-model="upForm.client_name" /></el-form-item>
         <el-form-item label="签约公司" prop="companyIds">
@@ -195,7 +257,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="downDialog" title="新增对下合同" width="560px">
+    <el-dialog v-model="downDialog" title="新增对下合同" width="560px" class="cf-dialog">
       <el-form :model="downForm" :rules="contractRules" ref="downFormRef" label-width="110px">
         <el-form-item label="类别" prop="category">
           <el-select v-model="downForm.category" style="width: 100%">
@@ -238,8 +300,12 @@ import {
 import MoneyInput from '@/components/MoneyInput.vue'
 import PendingFilePicker from '@/components/PendingFilePicker.vue'
 import { downloadAttachmentFile, uploadContractFiles } from '@/utils/attachment.js'
+import { ArrowRight, Document, FolderOpened, Plus, Setting } from '@element-plus/icons-vue'
 import { CONTRACT_CATEGORIES, PROJECT_STATUS_LABEL } from '@/constants/index.js'
 import { formatMoney } from '@/utils/money.js'
+import PageHeader from '@/components/PageHeader.vue'
+import StatCard from '@/components/StatCard.vue'
+import AppEmpty from '@/components/AppEmpty.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -270,6 +336,14 @@ const contractRules = {
   client_name: [{ required: true, message: '请输入甲方名称', trigger: 'blur' }],
   counterparty_name: [{ required: true, message: '请输入签约方', trigger: 'blur' }],
   amount: [{ required: true, message: '请输入合同金额', trigger: 'blur' }]
+}
+
+/** 统计卡片用的本地加总仅作展示，正式汇总口径以后端汇总接口为准 */
+function sumField(list, field) {
+  return String(list.reduce((sum, item) => {
+    const cents = Number(item?.[field] || 0)
+    return sum + (Number.isFinite(cents) ? cents : 0)
+  }, 0).toFixed(2))
 }
 
 const downByCategory = computed(() => {
@@ -344,10 +418,6 @@ async function downloadFile(file) {
   } catch (error) {
     ElMessage.error(error?.message || '下载失败')
   }
-}
-
-function goBack() {
-  router.back()
 }
 
 async function handleAddParticipant() {
@@ -477,12 +547,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .participants {
-  margin-top: 8px;
+  margin-top: 4px;
 }
 </style>
