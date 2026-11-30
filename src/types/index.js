@@ -20,7 +20,58 @@
  * @property {string} [bank_account] 银行账号（预留）
  * @property {number} [projectCount] 参与项目数
  * @property {number} [cooperativeProjectCount] 其中合作项目数
+ * @property {'active'|'suspended'} [status] 合作状态：合作中 / 暂停合作（字典维护，默认合作中）
  * @property {string} [remark] 备注
+ */
+
+/**
+ * 看板汇总（GET /dashboard 返回，后端按明细实时汇总，前端不自行加总）
+ * @typedef {Object} Dashboard
+ * @property {Object} projects 项目概况 { total, notStarted, inProgress, completed, suspended }
+ * @property {Object} companies 公司概况 { total, active, cooperativeProjects }
+ * @property {Object} contracts 合同概况 { total, upTotal, downTotal, withoutFile, withoutInvoiceFile }
+ * @property {Object} settlement 结算概况 { totalContractAmount, totalInvoiceAmount, totalValuationAmount, totalPaymentAmount, referenceArrearsTotal, arrearsProjectCount, pendingValuationCount, pendingPaymentCount, pendingArrearsCount }
+ * @property {DashboardTodo[]} todos 待办清单，按紧急程度排
+ * @property {Object[]} topArrearsProjects 欠款最多的项目 [{ projectId, projectName, referenceArrears }]
+ */
+
+/**
+ * 看板待办
+ * @typedef {Object} DashboardTodo
+ * @property {string} id 待办唯一标识，如 "noFile:up:1"
+ * @property {'noFile'|'noInvoice'|'noValuation'|'pendingPayment'|'pendingArrears'} type 待办类型
+ * @property {string} title 待办文案
+ * @property {number} projectId 所属项目 id
+ * @property {string} projectName 所属项目名称
+ * @property {number} contractId 所属合同 id
+ * @property {'up'|'down'} contractType 所属合同类型
+ * @property {string} [amount] 涉及金额（两位小数字符串）
+ * @property {string} targetPath 点击跳转地址，如 "/contracts/down/1"
+ */
+
+/**
+ * 结算行：按合同汇总的一行（对上、对下合同各一行）
+ * @typedef {Object} SettlementRow
+ * @property {string} id 行标识，如 "up-1" / "down-1"
+ * @property {'up'|'down'} contractType 合同类型
+ * @property {number} contractId 合同 id
+ * @property {number} projectId 所属项目 id
+ * @property {string} projectName 所属项目名称
+ * @property {string} [category] 对下类别 labor/machine/material
+ * @property {string} counterpartyName 签约方（对上是甲方，对下是签约方）
+ * @property {number} companyId 签约公司 id
+ * @property {string} companyName 签约公司名称
+ * @property {string} [contractNo] 合同编号
+ * @property {string} [contractName] 合同名称
+ * @property {string} amount 合同金额（两位小数字符串）
+ * @property {string} totalInvoiceAmount 累计开票/收票
+ * @property {string} totalValuationAmount 累计计价
+ * @property {string} totalPaymentAmount 累计付款（对上合同为 "0.00"）
+ * @property {string} referenceArrears 参考欠款 = 累计计价 - 累计付款（对上合同为 "0.00"）
+ * @property {string} [arrearsAmount] 已登记欠款金额（仅对下）
+ * @property {boolean} hasArrearsRecord 是否已登记欠款书（仅对下）
+ * @property {boolean} hasFile 是否已上传合同文件
+ * @property {'pending_valuation'|'pending_payment'|'pending_arrears'|'settled'} status 结算状态
  */
 
 /**

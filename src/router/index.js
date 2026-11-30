@@ -7,7 +7,7 @@ import { getToken } from '@/utils/request.js'
  * 业务页面不自己定义路由。
  */
 const routes = [
-  { path: '/', redirect: '/companies' },
+  { path: '/', redirect: '/dashboard' },
   {
     path: '/login',
     name: 'Login',
@@ -15,10 +15,28 @@ const routes = [
     meta: { title: '登录', public: true }
   },
   {
+    path: '/dashboard',
+    name: 'Dashboard',
+    component: () => import('@/views/dashboard/DashboardView.vue'),
+    meta: { title: '看板' }
+  },
+  {
     path: '/companies',
     name: 'Companies',
     component: () => import('@/views/companies/CompaniesView.vue'),
-    meta: { title: '公司列表' }
+    meta: { title: '公司字典' }
+  },
+  {
+    path: '/projects',
+    name: 'Projects',
+    component: () => import('@/views/projects/ProjectsView.vue'),
+    meta: { title: '项目列表' }
+  },
+  {
+    path: '/settlements',
+    name: 'Settlements',
+    component: () => import('@/views/settlements/SettlementsView.vue'),
+    meta: { title: '结算列表' }
   },
   {
     path: '/companies/:companyId/projects',
@@ -69,7 +87,7 @@ router.beforeEach(async (to) => {
     }
   }
   if (to.meta.adminOnly && !authStore.isAdmin) {
-    return { path: '/companies' }
+    return { path: '/dashboard' }
   }
   return true
 })

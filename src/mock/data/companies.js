@@ -14,6 +14,7 @@ export const companiesSeed = [
     contact_phone: '13805321234',
     bank_name: '青岛银行市北支行',
     bank_account: '802010200001234567',
+    status: 'active',
     remark: '牵头公司，常年承接房建总承包项目'
   },
   {
@@ -26,6 +27,7 @@ export const companiesSeed = [
     contact_phone: '13905329876',
     bank_name: '建设银行崂山支行',
     bank_account: '371010100001234567',
+    status: 'active',
     remark: '总承包一级资质，住宅与公建项目为主'
   },
   {
@@ -38,6 +40,7 @@ export const companiesSeed = [
     contact_phone: '13705324567',
     bank_name: '农业银行城阳支行',
     bank_account: '381010100001234567',
+    status: 'active',
     remark: '劳务分包，木工、钢筋工、瓦工班组'
   },
   {
@@ -50,6 +53,7 @@ export const companiesSeed = [
     contact_phone: '13605325678',
     bank_name: '工商银行黄岛支行',
     bank_account: '381010100001234568',
+    status: 'active',
     remark: '建材供应，混凝土、钢材、幕墙材料'
   }
 ]

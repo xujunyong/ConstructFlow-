@@ -174,6 +174,9 @@
         <div class="cf-card-header">
           <span class="cf-card-title">汇总</span>
           <span class="cf-card-subtitle">后端汇总接口返回，前端不自行加总</span>
+          <el-button link type="primary" @click="router.push({ path: '/settlements', query: { projectId } })">
+            查看全部结算<el-icon><ArrowRight /></el-icon>
+          </el-button>
         </div>
       </template>
       <AppEmpty v-if="!summary" description="暂无汇总数据，有合同和金额登记后这里会显示" />

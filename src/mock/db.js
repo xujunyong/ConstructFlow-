@@ -70,6 +70,33 @@ export function projectWithCompanies(project) {
   return { ...project, companies, isCooperative: companies.length > 1 }
 }
 
+/**
+ * 项目行汇总：合同数、合同总额、累计计价、累计付款、参考欠款。
+ * 全部按明细实时算，供独立项目列表与公司项目列表共用。
+ */
+export function projectWithStats(project) {
+  const base = projectWithCompanies(project)
+  if (!base) return null
+  const ups = db.contractsUp.filter((c) => c.project_id === project.id)
+  const downs = db.contractsDown.filter((c) => c.project_id === project.id)
+  const totalValuationAmount = sumAmounts([
+    ...ups.map((c) => ({ amount: contractUpTotals(c).totalValuationAmount })),
+    ...downs.map((c) => ({ amount: contractDownTotals(c).totalValuationAmount }))
+  ])
+  const totalPaymentAmount = sumAmounts(downs.map((c) => ({ amount: contractDownTotals(c).totalPaymentAmount })))
+  const referenceArrears = sumAmounts(downs.map((c) => ({ amount: contractDownTotals(c).referenceArrears })))
+  return {
+    ...base,
+    contractCount: ups.length + downs.length,
+    upContractCount: ups.length,
+    downContractCount: downs.length,
+    totalContractAmount: sumAmounts([...ups, ...downs]),
+    totalValuationAmount,
+    totalPaymentAmount,
+    referenceArrears
+  }
+}
+
 export function companyProjectCounts(companyId) {
   const joined = db.projects.filter((p) =>
     activeCompanies(p).some((c) => c.company_id === Number(companyId))

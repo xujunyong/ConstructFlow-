@@ -1,5 +1,14 @@
 import request from '@/utils/request.js'
 
+/**
+ * 独立项目列表：全部项目，不挂在某个公司下面。
+ * 筛选：status（项目状态）、companyId（参与公司）、keyword（编号/名称/所在地）。
+ * 每行带牵头公司、参与公司、合同数、金额与欠款（后端汇总）。
+ */
+export function listProjects(params = {}) {
+  return request.get('/projects', { params })
+}
+
 export function createProject(data) {
   return request.post('/projects', data)
 }

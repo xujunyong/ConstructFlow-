@@ -6,9 +6,10 @@
 import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_SIZE } from '@/constants/index.js'
 import {
   activeCompanies, companyById, companyWithCounts, contractDownTotals, db,
-  enrichContractDown, enrichContractUp, nextId, projectById, projectWithCompanies
+  enrichContractDown, enrichContractUp, nextId, projectById, projectWithCompanies,
+  projectWithStats
 } from './db.js'
-import { computeCompanySummary, computeProjectSummary } from './data/summary.js'
+import { computeCompanySummary, computeDashboard, computeProjectSummary, computeSettlements } from './data/summary.js'
 import { badRequest, conflict, forbidden, notFound, unauthorized } from './errors.js'
 import { toPublicUser } from './data/users.js'
 import {
@@ -158,7 +159,9 @@ function updateUser({ params, body }) {
 /* ---------------- 公司 ---------------- */
 
 function listCompanies({ query }) {
-  const list = filterKeyword(db.companies.map(companyWithCounts), query.keyword, ['code', 'name'])
+  let list = db.companies.map(companyWithCounts)
+  if (query.status) list = list.filter((c) => (c.status || 'active') === query.status)
+  list = filterKeyword(list, query.keyword, ['code', 'name'])
   return paginate(list, query)
 }
 
@@ -166,7 +169,7 @@ function createCompany({ body }) {
   if (!body.code) throw badRequest('公司编号必填')
   if (!body.name) throw badRequest('公司名称必填')
   if (db.companies.some((c) => c.code === body.code)) throw conflict(`公司编号 ${body.code} 已存在`)
-  const company = { id: nextId('companies'), ...body }
+  const company = { id: nextId('companies'), status: 'active', ...body }
   db.companies.push(company)
   return companyWithCounts(company)
 }
@@ -203,7 +206,7 @@ function listCompanyProjects({ params, query }) {
   const company = requireCompany(params.id)
   let list = db.projects
     .filter((p) => activeCompanies(p).some((c) => c.company_id === company.id))
-    .map(projectWithCompanies)
+    .map(projectWithStats)
   if (query.status) list = list.filter((p) => p.status === query.status)
   return paginate(list, query)
 }
@@ -337,6 +340,26 @@ function getProjectSummary({ params }) {
   const summary = computeProjectSummary(params.id)
   if (!summary) throw notFound('项目不存在')
   return summary
+}
+
+/* ---------------- 独立项目列表 / 看板 / 结算 ---------------- */
+
+function listProjects({ query }) {
+  let list = db.projects.map(projectWithStats)
+  if (query.status) list = list.filter((p) => p.status === query.status)
+  if (query.companyId) {
+    list = list.filter((p) => activeCompanies(p).some((c) => c.company_id === Number(query.companyId)))
+  }
+  list = filterKeyword(list, query.keyword, ['code', 'name', 'location'])
+  return paginate(list, query)
+}
+
+function getDashboard() {
+  return computeDashboard()
+}
+
+function listSettlements({ query }) {
+  return computeSettlements(query)
 }
 
 /* ---------------- 合同 ---------------- */
@@ -726,6 +749,9 @@ const routes = [
   { method: 'POST', pattern: '/auth/login', handler: login },
   { method: 'GET', pattern: '/auth/me', handler: fetchMe },
   { method: 'GET', pattern: '/search', handler: search },
+  { method: 'GET', pattern: '/dashboard', handler: getDashboard },
+  { method: 'GET', pattern: '/settlements', handler: listSettlements },
+  { method: 'GET', pattern: '/projects', handler: listProjects },
   { method: 'GET', pattern: '/users', handler: listUsers },
   { method: 'POST', pattern: '/users', handler: createUser },
   { method: 'PUT', pattern: '/users/:id', handler: updateUser },

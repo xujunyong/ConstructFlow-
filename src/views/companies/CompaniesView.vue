@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="公司列表" subtitle="先选一家公司，再看它参与的在建项目；点公司名称或「查看项目」进入项目列表。">
+    <PageHeader title="公司字典" subtitle="预先维护和本公司有合作关系的所有公司清单，与项目无关；点公司名称或「查看项目」只看这家公司参与的项目。">
       <template #actions>
         <el-button type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>新增公司
@@ -9,7 +9,8 @@
     </PageHeader>
 
     <div class="cf-stat-grid">
-      <StatCard label="公司总数" :value="total" unit="家" hint="点击卡片下方表格查看全部公司" />
+      <StatCard label="公司总数" :value="total" unit="家" hint="字典里维护的合作公司总数" />
+      <StatCard label="合作中" :value="activeCount" unit="家" hint="合作状态为合作中的公司" />
       <StatCard label="参与项目总数" :value="totalProjects" unit="个" hint="各公司参与项目数之和" />
       <StatCard label="合作项目总数" :value="totalCooperativeProjects" unit="个" hint="多家公司合作的项目数之和" />
     </div>
@@ -19,8 +20,12 @@
         <el-input v-model="keyword" placeholder="按编号 / 名称搜索公司" style="width: 260px" clearable @keyup.enter="load">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
+        <el-select v-model="statusFilter" placeholder="按合作状态筛选" clearable style="width: 160px" @change="load">
+          <el-option label="全部状态" value="" />
+          <el-option v-for="item in COMPANY_STATUS" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
         <el-button type="primary" @click="load">搜索</el-button>
-        <span class="cf-form-hint">共 {{ total }} 家公司，点击任意一行查看它的项目</span>
+        <span class="cf-form-hint">共 {{ total }} 家公司，点击任意一行查看它的项目；停用（暂停合作）不影响已有项目</span>
       </div>
       <AppEmpty v-if="!loading && companies.length === 0" description="还没有公司，先新增一家公司，再给它建项目">
         <template #action>
@@ -46,6 +51,13 @@
         </el-table-column>
         <el-table-column prop="projectCount" label="参与项目数" width="120" align="center" />
         <el-table-column prop="cooperativeProjectCount" label="合作项目数" width="120" align="center" />
+        <el-table-column label="合作状态" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="(row.status || 'active') === 'active' ? 'success' : 'info'">
+              {{ COMPANY_STATUS_LABEL[row.status || 'active'] || row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" class="cf-row-action" @click.stop="goProjects(row)">
@@ -99,6 +111,11 @@
         <el-form-item label="银行账号" prop="bank_account">
           <el-input v-model="form.bank_account" />
         </el-form-item>
+        <el-form-item label="合作状态" prop="status">
+          <el-select v-model="form.status">
+            <el-option v-for="item in COMPANY_STATUS" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="备注" prop="remark">
           <el-input v-model="form.remark" type="textarea" />
         </el-form-item>
@@ -117,6 +134,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, Delete, Edit, Plus, Search } from '@element-plus/icons-vue'
 import { createCompany, deleteCompany, listCompanies, updateCompany } from '@/api/companies.js'
+import { COMPANY_STATUS, COMPANY_STATUS_LABEL } from '@/constants/index.js'
 import { useAppStore } from '@/stores/app.js'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
@@ -128,6 +146,7 @@ const companies = ref([])
 const total = ref(0)
 const loading = ref(false)
 const keyword = ref('')
+const statusFilter = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const dialogVisible = ref(false)
@@ -136,20 +155,21 @@ const saving = ref(false)
 const formRef = ref(null)
 const form = reactive({
   code: '', name: '', tax_no: '', address: '', contact_name: '',
-  contact_phone: '', bank_name: '', bank_account: '', remark: ''
+  contact_phone: '', bank_name: '', bank_account: '', status: 'active', remark: ''
 })
 const rules = {
   code: [{ required: true, message: '请输入公司编号', trigger: 'blur' }],
   name: [{ required: true, message: '请输入公司名称', trigger: 'blur' }]
 }
 
+const activeCount = computed(() => companies.value.filter((c) => (c.status || 'active') === 'active').length)
 const totalProjects = computed(() => companies.value.reduce((sum, c) => sum + (c.projectCount || 0), 0))
 const totalCooperativeProjects = computed(() => companies.value.reduce((sum, c) => sum + (c.cooperativeProjectCount || 0), 0))
 
 async function load() {
   loading.value = true
   try {
-    const data = await listCompanies({ keyword: keyword.value, page: page.value, pageSize: pageSize.value })
+    const data = await listCompanies({ keyword: keyword.value, status: statusFilter.value || undefined, page: page.value, pageSize: pageSize.value })
     companies.value = data?.list || []
     total.value = data?.total ?? companies.value.length
   } catch (error) {
@@ -168,7 +188,7 @@ function handlePageChange(next) {
 function resetForm() {
   Object.assign(form, {
     code: '', name: '', tax_no: '', address: '', contact_name: '',
-    contact_phone: '', bank_name: '', bank_account: '', remark: ''
+    contact_phone: '', bank_name: '', bank_account: '', status: 'active', remark: ''
   })
 }
 

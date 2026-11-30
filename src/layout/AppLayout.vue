@@ -5,7 +5,7 @@
   -->
   <el-container class="cf-layout">
     <el-aside :width="collapsed ? '64px' : '220px'" class="cf-sidebar">
-      <div class="cf-logo" @click="go('/companies')" title="回到公司列表">
+      <div class="cf-logo" @click="go('/dashboard')" title="回到看板">
         <span class="cf-logo-mark">C</span>
         <span v-show="!collapsed" class="cf-logo-text">
           <span class="cf-logo-name">ConstructFlow</span><br />
@@ -20,9 +20,21 @@
         active-text-color="#fff"
         router
       >
+        <el-menu-item index="/dashboard">
+          <el-icon><Odometer /></el-icon>
+          <template #title>看板</template>
+        </el-menu-item>
         <el-menu-item index="/companies">
           <el-icon><OfficeBuilding /></el-icon>
-          <template #title>公司列表</template>
+          <template #title>公司字典</template>
+        </el-menu-item>
+        <el-menu-item index="/projects">
+          <el-icon><FolderOpened /></el-icon>
+          <template #title>项目列表</template>
+        </el-menu-item>
+        <el-menu-item index="/settlements">
+          <el-icon><Tickets /></el-icon>
+          <template #title>结算列表</template>
         </el-menu-item>
         <el-menu-item v-if="authStore.isAdmin" index="/users">
           <el-icon><User /></el-icon>
@@ -39,7 +51,7 @@
           <el-icon size="18"><Fold v-if="!collapsed" /><Expand v-else /></el-icon>
         </el-button>
         <el-breadcrumb separator="/">
-          <el-breadcrumb-item :to="{ path: '/companies' }">首页</el-breadcrumb-item>
+          <el-breadcrumb-item :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
           <el-breadcrumb-item v-for="crumb in crumbs" :key="crumb.path">
             {{ crumb.title }}
           </el-breadcrumb-item>
@@ -75,7 +87,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, Expand, Fold, OfficeBuilding, User } from '@element-plus/icons-vue'
+import { ArrowDown, Expand, Fold, FolderOpened, Odometer, OfficeBuilding, Tickets, User } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth.js'
 import { useAppStore } from '@/stores/app.js'
 import { isMockEnabled } from '@/mock/index.js'
@@ -93,8 +105,12 @@ const userInitial = computed(() => {
 })
 
 const activeMenu = computed(() => {
+  if (route.path.startsWith('/dashboard')) return '/dashboard'
+  if (route.path.startsWith('/companies')) return '/companies'
+  if (route.path.startsWith('/projects') || route.path.startsWith('/contracts')) return '/projects'
+  if (route.path.startsWith('/settlements')) return '/settlements'
   if (route.path.startsWith('/users')) return '/users'
-  return '/companies'
+  return '/dashboard'
 })
 
 /** 面包屑：按路由匹配的 meta.title 生成，详情页补上当前公司/项目名 */

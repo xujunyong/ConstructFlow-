@@ -9,7 +9,7 @@
 
 - Vue 3 + Vite
 - Element Plus（UI）
-- Vue Router（路由，三级钻取：公司 → 项目 → 合同）
+- Vue Router（路由：看板 → 公司字典 / 项目列表 / 结算列表 → 项目详情 → 合同详情）
 - Pinia（只存登录用户与当前公司 / 项目上下文，不存业务列表数据）
 - Axios（统一请求封装，见 `src/utils/request.js`）
 
@@ -25,6 +25,14 @@ npm run preview   # 预览构建产物
 ```
 
 需要 Node.js LTS 版。
+
+## 页面与路由
+
+- `/dashboard` 看板（首页，`/` 重定向到这里；登录成功后跳看板）：项目概况（总数、进行中、已完工、未开始）、合同概况（总数、对上/对下、未上传合同文件数、发票未附影像数）、结算概况（累计合同金额、累计计价、累计付款、参考欠款总额、欠款项目数、待计价/待付款/待登记欠款书）、待办清单（未上传合同文件、尚未开票、待计价、待付款、待登记欠款书，按紧急程度排，点一行进合同详情）、欠款最多的项目。看板数据走 `src/api/dashboard.js` 的 `/dashboard` 接口，由后端按明细实时汇总，前端不自行加总。
+- `/companies` 公司字典：预先维护和本公司有合作关系的所有公司清单（编号、名称、联系人、电话、合作状态），与项目无关；新增、修改、停用都在这里做。点公司行进 `/companies/:companyId/projects`（只看这家公司的项目）。
+- `/projects` 项目列表：全部项目，不挂在某个公司下面；显示牵头公司、参与公司、状态、合同数、合同金额与参考欠款，按状态、参与公司、关键词筛选。新增项目时合作公司从字典里多选，选不到的可以在弹窗里直接新增一家公司再选（新增的公司同时进字典）。`/companies/:companyId/projects` 与本页共用 `src/components/ProjectList.vue`，不复制两份。
+- `/settlements` 结算列表：跨项目查全部合同的计价、付款、欠款，一行一个合同，按项目、签约公司、结算状态、合同类型、关键词筛选，欠款标红，点一行进合同详情。数据走 `src/api/settlements.js` 的 `/settlements` 接口。项目详情里保留结算汇总卡片（项目总额、累计计价、累计付款、参考欠款、按公司拆分），上面有“查看全部结算 >”，点开就是按本项目筛选好的结算列表。
+- `/projects/:projectId` 项目详情、`/contracts/up/:contractId` 对上合同详情、`/contracts/down/:contractId` 对下合同详情、`/users` 用户管理（仅管理员）。
 
 ## 后端联调
 
@@ -77,7 +85,8 @@ npm run preview   # 预览构建产物
 ```text
 src/
   api/          按模块封装的接口函数（auth、companies、projects、contracts、
-                invoices、valuations、payments、arrears、attachments、summary、users）
+                invoices、valuations、payments、arrears、attachments、summary、users、
+                dashboard（看板汇总）、settlements（结算列表））
                 只通过 src/utils/request.js 的 Axios 实例发请求
   router/       路由表、懒加载、登录守卫
   layout/       全局布局：AppLayout（左侧导航 + 顶部栏 + 面包屑 + 内容区）
@@ -89,8 +98,10 @@ src/
                 attachment（附件校验、批量上传、下载的公共逻辑）
   components/   共用组件：AttachmentList（附件）、MoneyInput（金额输入）、
                 PendingFilePicker（新增表单里先选文件、提交时再上传）、
+                ProjectList（项目列表，独立列表页与公司项目页共用）、
                 PageHeader（页面标题区）、StatCard（统计卡片）、AppEmpty（带引导操作的空状态）
-  views/        页面：login、companies、projects、contracts、users
+  views/        页面：login、dashboard（看板）、companies（公司字典）、projects（项目列表与详情）、
+                settlements（结算列表）、contracts、users
   mock/         Mock 层：index.js（开关与适配器）、handlers.js（接口处理器）、
                 db.js（内存库与汇总）、errors.js、utils.js、
                 data/（按模块分的种子数据：companies、projects、contractsUp、

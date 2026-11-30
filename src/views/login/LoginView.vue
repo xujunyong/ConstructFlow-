@@ -67,7 +67,7 @@ async function handleLogin() {
   try {
     await authStore.login(form.username, form.password)
     ElMessage.success('登录成功')
-    router.push(route.query.redirect || '/companies')
+    router.push(route.query.redirect || '/dashboard')
   } catch (error) {
     ElMessage.error(error?.message || '登录失败')
   } finally {

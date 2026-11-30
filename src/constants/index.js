@@ -10,6 +10,7 @@ export const CONTRACT_CATEGORY_LABEL = Object.fromEntries(
 
 /** 项目状态 */
 export const PROJECT_STATUS = [
+  { value: 'not_started', label: '未开始' },
   { value: 'in_progress', label: '在建' },
   { value: 'completed', label: '已完工' },
   { value: 'suspended', label: '已停工' }
@@ -17,6 +18,42 @@ export const PROJECT_STATUS = [
 export const PROJECT_STATUS_LABEL = Object.fromEntries(
   PROJECT_STATUS.map((item) => [item.value, item.label])
 )
+
+/** 公司字典合作状态：active 合作中 / suspended 暂停合作 */
+export const COMPANY_STATUS = [
+  { value: 'active', label: '合作中' },
+  { value: 'suspended', label: '暂停合作' }
+]
+export const COMPANY_STATUS_LABEL = Object.fromEntries(
+  COMPANY_STATUS.map((item) => [item.value, item.label])
+)
+
+/** 结算行状态 */
+export const SETTLEMENT_STATUS = [
+  { value: 'pending_valuation', label: '待计价' },
+  { value: 'pending_payment', label: '待付款' },
+  { value: 'pending_arrears', label: '待登记欠款书' },
+  { value: 'settled', label: '已结清' }
+]
+export const SETTLEMENT_STATUS_LABEL = Object.fromEntries(
+  SETTLEMENT_STATUS.map((item) => [item.value, item.label])
+)
+
+/** 待办类型 */
+export const TODO_TYPES = {
+  NO_FILE: 'noFile',
+  NO_INVOICE: 'noInvoice',
+  NO_VALUATION: 'noValuation',
+  PENDING_PAYMENT: 'pendingPayment',
+  PENDING_ARREARS: 'pendingArrears'
+}
+export const TODO_TYPE_LABEL = {
+  noFile: '未上传合同文件',
+  noInvoice: '尚未开票',
+  noValuation: '待计价',
+  pendingPayment: '待付款',
+  pendingArrears: '待登记欠款书'
+}
 
 /** 参与公司角色 */
 export const PARTICIPANT_ROLES = [
