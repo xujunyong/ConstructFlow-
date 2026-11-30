@@ -1,5 +1,6 @@
 <template>
   <el-container class="app-layout">
+    <div v-if="isMock" class="mock-badge" title="Mock 模式：数据只存在内存里，刷新页面会重置，不要当真实数据用">Mock 模式</div>
     <el-header v-if="authStore.isLoggedIn" class="app-header">
       <div class="app-title" @click="router.push('/companies')">ConstructFlow 建筑企业合同与开票管理系统</div>
       <div class="app-nav">
@@ -18,9 +19,11 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import { isMockEnabled } from '@/mock/index.js'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const isMock = isMockEnabled()
 
 function handleLogout() {
   authStore.logout()
@@ -60,5 +63,18 @@ body,
 }
 .app-main {
   background: #f5f7fa;
+}
+.mock-badge {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #e6a23c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 </style>

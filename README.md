@@ -17,9 +17,11 @@
 
 ```bash
 npm install
-npm run dev      # 开发，默认 http://localhost:5173
-npm run build    # 构建，产物在 dist/
-npm run preview  # 预览构建产物
+npm run dev       # 开发，默认 http://localhost:5173，走真实后端
+npm run dev:mock  # 开发，走 Mock 模式（见下）
+npm run build     # 构建，产物在 dist/
+npm run build:mock # 以 Mock 模式构建
+npm run preview   # 预览构建产物
 ```
 
 需要 Node.js LTS 版。
@@ -29,7 +31,31 @@ npm run preview  # 预览构建产物
 - 后端默认跑在 `http://localhost:8080`，前端开发时 Vite 把 `/api` 代理到后端（见 `vite.config.js`，目标可用 `VITE_PROXY_TARGET` 覆盖）。
 - 生产环境前端与后端同域部署时接口用相对路径 `/api`；后端单独部署时改 `.env.production` 里的 `VITE_API_BASE`。
 - 登录后请求自动带 `Authorization: Bearer <token>`；令牌失效返回 401 时自动跳登录页。
-- 后端尚未就绪时，页面正常展示空状态或错误提示；本项目不含假数据和 mock 桩接口。
+- 后端尚未就绪时，页面正常展示空状态或错误提示；想先看完整流程时用 Mock 模式（见下）。
+
+## Mock 模式
+
+后端还没开发时，用 Mock 模式可以在没有后端的情况下走完登录、公司、项目、合同、发票、计价、付款、欠款书全流程。
+
+- 启动：`npm run dev:mock`（加载 `.env.mock`，`VITE_USE_MOCK=true`）
+- 开关：环境变量 `VITE_USE_MOCK`，默认关闭。也可以在 `.env.development` 里把它改成 `true`，再用 `npm run dev` 启动。
+- 原理：拦截只放在 `src/utils/request.js` 的请求层——开关开启时把本次请求的 adapter 换成 `src/mock/index.js` 的 mockAdapter，不发真实 HTTP，改走 `src/mock/` 的处理器，返回与真实接口相同的 `{ code, message, data }` 结构和分页结构；开关关闭时行为与原来完全一致。`src/api/` 下的模块不改调用方式、不直接判断 mock 开关。
+- 标识：Mock 开启时页面右下角有黄色“Mock 模式”角标。
+- 登录账号：`admin / admin123`（管理员）、`zhangsan / 123456`（普通经办人）。
+
+### Mock 数据覆盖范围
+
+数据在 `src/mock/data/`，处理逻辑在 `src/mock/handlers.js`、`src/mock/db.js`，两者分开：
+
+- 4 家公司、6 个项目（其中 3 个多公司合作项目，含牵头公司与分工）、6 份对上甲方合同、17 份对下合同（人工、机械、材料三类都有）、38 张发票、40 期计价、18 笔付款、15 份欠款书、3 个用户、6 条附件记录。
+- 金额前后一致：累计开票、累计计价、累计付款、参考欠款（累计计价 - 累计付款）全部按明细实时汇总；项目汇总、公司汇总同样实时算出。
+- 增删改查完整：列表支持分页、按公司/类别/状态筛选、按名称搜索；新增、修改、删除后列表能看到变化。删除参与公司、移出参与公司、删合同、删计价等按设计模拟后端规则：移出已有签约合同的公司时返回 409 并带上该公司的合同清单；同一公司下发票号重复时拦截；登记欠款与参考欠款不一致且无差异说明时拦截。
+
+### 注意事项
+
+- **Mock 数据只存在内存里，刷新页面会重置**，新增、修改、删除都不会保存下来。
+- Mock 数据是演示用的假数据，不要把它当真实数据用；后端就绪后请用 `npm run dev` 走真实后端联调。
+- Mock 下载附件返回的是占位文本文件，不是真实文件内容。
 
 ## 目录结构
 
@@ -42,9 +68,14 @@ src/
   stores/       Pinia：auth（登录用户）、app（当前公司 / 项目上下文）
   types/        JSDoc @typedef 实体类型声明
   constants/    合同类别、项目状态、用户角色等枚举
-  utils/        request（请求封装）、money（金额，字符串 / 两位小数）、format（日期等）
+  utils/        request（请求封装，含 Mock 拦截）、money（金额，字符串 / 两位小数）、format（日期等）
   components/   共用组件：AttachmentList（附件）、MoneyInput（金额输入）
   views/        页面：login、companies、projects、contracts、users
+  mock/         Mock 层：index.js（开关与适配器）、handlers.js（接口处理器）、
+                db.js（内存库与汇总）、errors.js、utils.js、
+                data/（按模块分的种子数据：companies、projects、contractsUp、
+                contractsDown、invoices、valuations、payments、arrears、users、
+                attachments、summary）
 ```
 
 ## 金额规则
